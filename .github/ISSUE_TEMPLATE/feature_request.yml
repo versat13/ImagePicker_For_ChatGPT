@@ -1,0 +1,11 @@
+name: 要望 / Feature request
+description: あったら便利な機能、改善してほしい点 / Ideas and improvements
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: 要望 / Request
+      description: どんな場面で、何ができると便利か / When would it help, and what should it do
+    validations:
+      required: true

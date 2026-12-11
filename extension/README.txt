@@ -3,8 +3,10 @@ Image Picker for ChatGPT v1.0.0
 ChatGPTの会話に出てきた画像を、ターン（質問と回答の1往復）ごとに選んで、ZIPファイルにまとめて保存する拡張機能です。
 OpenAIとは関係のない非公式ツールです。
 
-■ 導入（開発中の読み込み）
-chrome://extensions → デベロッパーモードON → 「パッケージ化されていない拡張機能を読み込む」でこのフォルダを選択
+■ 入手
+Chrome ウェブストアからインストールしてください（配布はウェブストアのみです）。
+ソースコード: https://github.com/versat13/ImagePicker_For_ChatGPT
+不具合の報告・要望: https://github.com/versat13/ImagePicker_For_ChatGPT/issues
 
 ■ 開き方
 ・右下の「画像DL」ボタン

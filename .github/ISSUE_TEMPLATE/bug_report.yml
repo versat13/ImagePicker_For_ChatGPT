@@ -1,0 +1,49 @@
+name: 不具合の報告 / Bug report
+description: 画像が取得できない、動作がおかしいなど / Images not found, something not working
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        会話の個人的な内容や、他の人に見せたくない画像は書き込まないでください。
+        Please do not include personal conversation content or private images.
+  - type: textarea
+    id: what
+    attributes:
+      label: 何が起きましたか / What happened
+      description: 期待した動きと、実際の動き / What you expected and what actually happened
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 会話の種類 / Type of content
+      multiple: true
+      options:
+        - ディープリサーチ / Deep research
+        - 画像生成 / Image generation
+        - コード実行などで作られた画像ファイル / Image files created by code
+        - Web検索・画像検索 / Web or image search
+        - 添付した画像 / Attached images
+        - その他 / Other
+  - type: textarea
+    id: steps
+    attributes:
+      label: 手順 / Steps
+      description: どの操作で起きたか（ターンのクリック、全ターン取得、ZIP保存など） / Which action (clicking a turn, Load all turns, ZIP, ...)
+  - type: input
+    id: version
+    attributes:
+      label: 拡張機能のバージョン / Extension version
+      description: chrome://extensions で確認できます / See chrome://extensions
+      placeholder: "1.0.0"
+  - type: input
+    id: chrome
+    attributes:
+      label: Chromeのバージョンと表示言語 / Chrome version and language
+      placeholder: "Chrome 143, 日本語"
+  - type: textarea
+    id: extra
+    attributes:
+      label: スクリーンショットなど / Screenshots or other details
+      description: 個人的な内容が写らないようにしてください / Make sure no personal content is visible
