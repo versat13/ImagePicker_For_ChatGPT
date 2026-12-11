@@ -1,0 +1,356 @@
+{
+  "extName": {
+    "message": "Image Picker for ChatGPT"
+  },
+  "extDesc": {
+    "message": "Pick images from ChatGPT conversations (generated, web images, link thumbnails, attachments) by turn and save as ZIP. Unofficial."
+  },
+  "actionTitle": {
+    "message": "Image Picker for ChatGPT (Alt+Shift+I)"
+  },
+  "cmdToggle": {
+    "message": "Open/close the image panel"
+  },
+  "reloadPage": {
+    "message": "Please reload the page"
+  },
+  "kind_gen": {
+    "message": "Generated"
+  },
+  "kind_web": {
+    "message": "Web"
+  },
+  "kind_link": {
+    "message": "Links"
+  },
+  "kind_upload": {
+    "message": "Attached"
+  },
+  "folder_gen": {
+    "message": "Generated"
+  },
+  "folder_web": {
+    "message": "Web"
+  },
+  "folder_link": {
+    "message": "Links"
+  },
+  "folder_upload": {
+    "message": "Attached"
+  },
+  "kindDesc_gen": {
+    "message": "Images ChatGPT made (image generation, charts)"
+  },
+  "kindDesc_web": {
+    "message": "Photos and figures shown by image search or research"
+  },
+  "kindDesc_link": {
+    "message": "Thumbnails on links to external pages"
+  },
+  "kindDesc_upload": {
+    "message": "Images you attached to your messages"
+  },
+  "imageOnly": {
+    "message": "(image only)"
+  },
+  "secAttached": {
+    "message": "(attached images)"
+  },
+  "secGenerated": {
+    "message": "(generated images)"
+  },
+  "secNoHeading": {
+    "message": "(no heading)"
+  },
+  "secFiles": {
+    "message": "(files)"
+  },
+  "turnN": {
+    "message": "Turn {0}"
+  },
+  "idxTitle": {
+    "message": "Image index"
+  },
+  "idxConv": {
+    "message": "Conversation: {0}"
+  },
+  "idxKinds": {
+    "message": "Types: {0}"
+  },
+  "idxKindCount": {
+    "message": "{0} {1}"
+  },
+  "idxTurn": {
+    "message": "Turn {0}{1}: {2}"
+  },
+  "idxTime": {
+    "message": " ({0})"
+  },
+  "idxCaption": {
+    "message": "Caption: {0}"
+  },
+  "idxTag": {
+    "message": "Tag: {0}"
+  },
+  "idxLink": {
+    "message": "Link: {0}"
+  },
+  "idxDupOf": {
+    "message": "Skipped: same content as `{0}`"
+  },
+  "idxDup": {
+    "message": "(duplicate)"
+  },
+  "idxNoAlt": {
+    "message": "(no alt)"
+  },
+  "fabTitle": {
+    "message": "Image Picker (Alt+Shift+I)"
+  },
+  "fabLabel": {
+    "message": "Image DL"
+  },
+  "colsN": {
+    "message": "{0} cols"
+  },
+  "stAway": {
+    "message": "Off-screen"
+  },
+  "awayTip": {
+    "message": "Older turn not loaded on the page. Click to scroll back and get its images."
+  },
+  "awayDownTip": {
+    "message": "Not shown on the page. Click to scroll to it and get its images."
+  },
+  "seekingUp": {
+    "message": "Scrolling back to turn {0}…"
+  },
+  "seekingDown": {
+    "message": "Scrolling to turn {0}…"
+  },
+  "close": {
+    "message": "Close (Esc)"
+  },
+  "selAll": {
+    "message": "Select all shown"
+  },
+  "selInvert": {
+    "message": "Invert selection"
+  },
+  "unfoldAll": {
+    "message": "Open all loaded turns"
+  },
+  "foldAll": {
+    "message": "Close all turns"
+  },
+  "columns": {
+    "message": "Columns"
+  },
+  "folderKind": {
+    "message": "By type"
+  },
+  "folderTurn": {
+    "message": "By turn"
+  },
+  "folderNone": {
+    "message": "None"
+  },
+  "allowExternal": {
+    "message": "Allow images from other sites…"
+  },
+  "settings": {
+    "message": "Settings"
+  },
+  "optFolder": {
+    "message": "ZIP folders"
+  },
+  "optAutoSel": {
+    "message": "Pre-select"
+  },
+  "optDup": {
+    "message": "Duplicates"
+  },
+  "optDupLabel": {
+    "message": "Show each image only once"
+  },
+  "optButton": {
+    "message": "Button"
+  },
+  "optHideFab": {
+    "message": "Hide the \"Image DL\" button"
+  },
+  "optPerm": {
+    "message": "Permissions"
+  },
+  "copyIndex": {
+    "message": "Copy the index (_index.md)"
+  },
+  "stop": {
+    "message": "Stop"
+  },
+  "allTurns": {
+    "message": "Load all turns"
+  },
+  "allTurnsTitle": {
+    "message": "Get images from every turn"
+  },
+  "nImages": {
+    "message": "{0} found"
+  },
+  "chipDbl": {
+    "message": "Double-click to show only this type"
+  },
+  "notFound": {
+    "message": "Not found on the page"
+  },
+  "jump": {
+    "message": "Go to this point in the conversation"
+  },
+  "reload": {
+    "message": "Get again"
+  },
+  "openConv": {
+    "message": "Open a conversation"
+  },
+  "noMatch": {
+    "message": "No matches"
+  },
+  "zoom": {
+    "message": "Enlarge"
+  },
+  "prev": {
+    "message": "Previous (←)"
+  },
+  "next": {
+    "message": "Next (→)"
+  },
+  "lbJump": {
+    "message": "Go to conversation"
+  },
+  "lbOpen": {
+    "message": "Original"
+  },
+  "lbSelected": {
+    "message": "Selected"
+  },
+  "lbSelect": {
+    "message": "Select"
+  },
+  "zipTitle": {
+    "message": "Save selected images as ZIP"
+  },
+  "statusCount": {
+    "message": "{0}/{1} turns · {2} selected · {3} shown"
+  },
+  "saved": {
+    "message": "{0} saved"
+  },
+  "savedDup": {
+    "message": " · duplicates skipped: {0}"
+  },
+  "selNoneAll": {
+    "message": "Deselect all"
+  },
+  "searchPh": {
+    "message": "Search questions, headings, images"
+  },
+  "retry": {
+    "message": "Retry"
+  },
+  "allowSites": {
+    "message": "Allow sites…"
+  },
+  "failText": {
+    "message": "{0} couldn't be saved"
+  },
+  "failOne": {
+    "message": "Couldn't be saved"
+  },
+  "turnSel": {
+    "message": "Select all images in turn {0}"
+  },
+  "stNone": {
+    "message": "Not loaded"
+  },
+  "stQueued": {
+    "message": "Waiting"
+  },
+  "stLoading": {
+    "message": "Loading"
+  },
+  "stErr": {
+    "message": "Failed"
+  },
+  "stZero": {
+    "message": "No images"
+  },
+  "pillSel": {
+    "message": "Selected / images"
+  },
+  "idxSize": {
+    "message": "Size: {0}px"
+  },
+  "optSitesHead": {
+    "message": "Allow these sites"
+  },
+  "optSitesP": {
+    "message": "Images from these sites couldn't be saved. Allow only these sites, or all sites below."
+  },
+  "optSitesGrant": {
+    "message": "Allow these sites"
+  },
+  "optPageTitle": {
+    "message": "Image Picker for ChatGPT settings"
+  },
+  "optIntro": {
+    "message": "Select images shown in ChatGPT conversations turn by turn and save them as a ZIP."
+  },
+  "optUnofficial": {
+    "message": "Unofficial tool, not affiliated with OpenAI."
+  },
+  "optExtHead": {
+    "message": "Images from other sites"
+  },
+  "optExtP1": {
+    "message": "Reference images in deep research and web search are hosted on external sites such as news sites and encyclopedias. Most can be saved as is, but some hosts block requests from the page."
+  },
+  "optExtP2": {
+    "message": "If you allow it here, the extension fetches those images from their hosts. It only fetches images you selected and saved, and sends nothing else."
+  },
+  "optStatus": {
+    "message": "Status:"
+  },
+  "optGranted": {
+    "message": "Allowed"
+  },
+  "optNotGranted": {
+    "message": "Not allowed (only images from ChatGPT sites are fetched)"
+  },
+  "optGrant": {
+    "message": "Allow"
+  },
+  "optRevoke": {
+    "message": "Revoke"
+  },
+  "optGrantedMsg": {
+    "message": "Allowed. Go back to the ChatGPT tab and save the ZIP again."
+  },
+  "optDeniedMsg": {
+    "message": "Permission was not granted."
+  },
+  "optRevokedMsg": {
+    "message": "Permission revoked."
+  },
+  "optPrivacyHead": {
+    "message": "Privacy"
+  },
+  "optPrivacyP": {
+    "message": "This extension does not send conversation content or images anywhere. Everything is processed in your browser, and only display settings such as the number of columns are stored."
+  },
+  "optUsageHead": {
+    "message": "How to use"
+  },
+  "optUsageP": {
+    "message": "Open a ChatGPT conversation and open the panel with the \"Image DL\" button at the bottom right, the toolbar icon, or Alt+Shift+I. Click a turn to get its images, or use \"All turns\" to get images from the whole conversation."
+  }
+}

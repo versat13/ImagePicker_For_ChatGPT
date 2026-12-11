@@ -1,0 +1,356 @@
+{
+  "extName": {
+    "message": "Image Picker for ChatGPT"
+  },
+  "extDesc": {
+    "message": "ChatGPTの会話の画像（生成画像・Web画像・リンクのサムネイル・添付画像）をターンごとに選んでZIPで一括保存。非公式ツールです。"
+  },
+  "actionTitle": {
+    "message": "Image Picker for ChatGPT（Alt+Shift+I）"
+  },
+  "cmdToggle": {
+    "message": "画像パネルを開閉"
+  },
+  "reloadPage": {
+    "message": "ページを再読み込みしてください"
+  },
+  "kind_gen": {
+    "message": "生成"
+  },
+  "kind_web": {
+    "message": "Web画像"
+  },
+  "kind_link": {
+    "message": "リンク"
+  },
+  "kind_upload": {
+    "message": "添付"
+  },
+  "folder_gen": {
+    "message": "生成"
+  },
+  "folder_web": {
+    "message": "Web画像"
+  },
+  "folder_link": {
+    "message": "リンク"
+  },
+  "folder_upload": {
+    "message": "添付"
+  },
+  "kindDesc_gen": {
+    "message": "ChatGPTが作った画像（画像生成・グラフ出力）"
+  },
+  "kindDesc_web": {
+    "message": "画像検索・リサーチで表示された写真や図"
+  },
+  "kindDesc_link": {
+    "message": "外部ページへのリンクに付いたサムネイル"
+  },
+  "kindDesc_upload": {
+    "message": "自分がメッセージに添付した画像"
+  },
+  "imageOnly": {
+    "message": "(画像のみ)"
+  },
+  "secAttached": {
+    "message": "(添付画像)"
+  },
+  "secGenerated": {
+    "message": "(生成画像)"
+  },
+  "secNoHeading": {
+    "message": "(見出しなし)"
+  },
+  "secFiles": {
+    "message": "(ファイル)"
+  },
+  "turnN": {
+    "message": "ターン{0}"
+  },
+  "idxTitle": {
+    "message": "画像対応表"
+  },
+  "idxConv": {
+    "message": "会話: {0}"
+  },
+  "idxKinds": {
+    "message": "種類: {0}"
+  },
+  "idxKindCount": {
+    "message": "{0} {1}枚"
+  },
+  "idxTurn": {
+    "message": "ターン{0}{1}: {2}"
+  },
+  "idxTime": {
+    "message": "（{0}）"
+  },
+  "idxCaption": {
+    "message": "説明: {0}"
+  },
+  "idxTag": {
+    "message": "タグ: {0}"
+  },
+  "idxLink": {
+    "message": "リンク: {0}"
+  },
+  "idxDupOf": {
+    "message": "※ `{0}` と同じ内容のため省略"
+  },
+  "idxDup": {
+    "message": "(重複)"
+  },
+  "idxNoAlt": {
+    "message": "(altなし)"
+  },
+  "fabTitle": {
+    "message": "Image Picker（Alt+Shift+I）"
+  },
+  "fabLabel": {
+    "message": "画像DL"
+  },
+  "colsN": {
+    "message": "{0}列"
+  },
+  "stAway": {
+    "message": "画面外"
+  },
+  "awayTip": {
+    "message": "ページにまだ読み込まれていない古いターンです。クリックすると会話をさかのぼって画像を取得します"
+  },
+  "awayDownTip": {
+    "message": "ページに表示されていないターンです。クリックするとそこまでスクロールして画像を取得します"
+  },
+  "seekingUp": {
+    "message": "ターン{0}までさかのぼっています…"
+  },
+  "seekingDown": {
+    "message": "ターン{0}までスクロールしています…"
+  },
+  "close": {
+    "message": "閉じる（Esc）"
+  },
+  "selAll": {
+    "message": "表示中をすべて選択"
+  },
+  "selInvert": {
+    "message": "選択を反転"
+  },
+  "unfoldAll": {
+    "message": "取得済みのターンをすべて開く"
+  },
+  "foldAll": {
+    "message": "すべてのターンを閉じる"
+  },
+  "columns": {
+    "message": "列数"
+  },
+  "folderKind": {
+    "message": "種類別"
+  },
+  "folderTurn": {
+    "message": "ターン別"
+  },
+  "folderNone": {
+    "message": "なし"
+  },
+  "allowExternal": {
+    "message": "外部サイトの画像を許可…"
+  },
+  "settings": {
+    "message": "設定"
+  },
+  "optFolder": {
+    "message": "ZIPのフォルダ"
+  },
+  "optAutoSel": {
+    "message": "最初から選択"
+  },
+  "optDup": {
+    "message": "重複"
+  },
+  "optDupLabel": {
+    "message": "同じ画像は1回だけ表示"
+  },
+  "optButton": {
+    "message": "ボタン"
+  },
+  "optHideFab": {
+    "message": "右下の「画像DL」ボタンを隠す"
+  },
+  "optPerm": {
+    "message": "権限"
+  },
+  "copyIndex": {
+    "message": "対応表（_index.md）をコピー"
+  },
+  "stop": {
+    "message": "中止"
+  },
+  "allTurns": {
+    "message": "全ターン取得"
+  },
+  "allTurnsTitle": {
+    "message": "すべてのターンの画像を取得"
+  },
+  "nImages": {
+    "message": "{0}枚"
+  },
+  "chipDbl": {
+    "message": "ダブルクリックでこれだけ表示"
+  },
+  "notFound": {
+    "message": "ページ上で見つかりませんでした"
+  },
+  "jump": {
+    "message": "会話のこの位置へ"
+  },
+  "reload": {
+    "message": "取り直す"
+  },
+  "openConv": {
+    "message": "会話を開いてください"
+  },
+  "noMatch": {
+    "message": "該当なし"
+  },
+  "zoom": {
+    "message": "拡大"
+  },
+  "prev": {
+    "message": "前（←）"
+  },
+  "next": {
+    "message": "次（→）"
+  },
+  "lbJump": {
+    "message": "会話の位置へ"
+  },
+  "lbOpen": {
+    "message": "元画像"
+  },
+  "lbSelected": {
+    "message": "選択中"
+  },
+  "lbSelect": {
+    "message": "選択"
+  },
+  "zipTitle": {
+    "message": "選択中の画像をZIPで保存"
+  },
+  "statusCount": {
+    "message": "{0}/{1} ターン ・ 選択 {2} ・ 表示 {3}"
+  },
+  "saved": {
+    "message": "{0}枚を保存"
+  },
+  "savedDup": {
+    "message": " ・ 重複{0}"
+  },
+  "selNoneAll": {
+    "message": "選択をすべて解除"
+  },
+  "searchPh": {
+    "message": "質問・見出し・画像を検索"
+  },
+  "retry": {
+    "message": "再試行"
+  },
+  "allowSites": {
+    "message": "サイトを許可…"
+  },
+  "failText": {
+    "message": "{0}枚を保存できませんでした"
+  },
+  "failOne": {
+    "message": "保存できませんでした"
+  },
+  "turnSel": {
+    "message": "ターン{0}の画像をまとめて選択"
+  },
+  "stNone": {
+    "message": "未取得"
+  },
+  "stQueued": {
+    "message": "待機中"
+  },
+  "stLoading": {
+    "message": "取得中"
+  },
+  "stErr": {
+    "message": "失敗"
+  },
+  "stZero": {
+    "message": "画像なし"
+  },
+  "pillSel": {
+    "message": "選択 / 枚数"
+  },
+  "idxSize": {
+    "message": "サイズ: {0}px"
+  },
+  "optSitesHead": {
+    "message": "これらのサイトを許可"
+  },
+  "optSitesP": {
+    "message": "次のサイトの画像を保存できませんでした。これらのサイトだけを許可するか、下ですべてのサイトを許可できます。"
+  },
+  "optSitesGrant": {
+    "message": "これらのサイトを許可する"
+  },
+  "optPageTitle": {
+    "message": "Image Picker for ChatGPT の設定"
+  },
+  "optIntro": {
+    "message": "ChatGPTの会話に表示された画像を、ターンごとに選んでZIPで保存する拡張機能です。"
+  },
+  "optUnofficial": {
+    "message": "OpenAIとは関係のない非公式ツールです。"
+  },
+  "optExtHead": {
+    "message": "外部サイトの画像の取得"
+  },
+  "optExtP1": {
+    "message": "ディープリサーチやWeb検索の参考画像は、ニュースサイトや百科事典など外部のサイトから配信されています。多くはそのまま保存できますが、配信元の設定によってはページから直接取得できないことがあります。"
+  },
+  "optExtP2": {
+    "message": "ここで許可すると、そうした画像を拡張機能が配信元から取得して保存できるようになります。取得するのは、あなたが選んで保存した画像だけです。それ以外の通信やデータの送信は行いません。"
+  },
+  "optStatus": {
+    "message": "現在の状態:"
+  },
+  "optGranted": {
+    "message": "許可済み"
+  },
+  "optNotGranted": {
+    "message": "未許可（ChatGPT関連のサイトの画像だけ取得します）"
+  },
+  "optGrant": {
+    "message": "許可する"
+  },
+  "optRevoke": {
+    "message": "許可を取り消す"
+  },
+  "optGrantedMsg": {
+    "message": "許可しました。ChatGPTのタブに戻って、もう一度ZIPを保存してください。"
+  },
+  "optDeniedMsg": {
+    "message": "許可されませんでした。"
+  },
+  "optRevokedMsg": {
+    "message": "許可を取り消しました。"
+  },
+  "optPrivacyHead": {
+    "message": "プライバシー"
+  },
+  "optPrivacyP": {
+    "message": "この拡張機能は、読み取った会話の内容や画像をどこにも送信・保存しません。処理はすべてお使いのブラウザの中で行われ、保存されるのは列数などの表示設定だけです。"
+  },
+  "optUsageHead": {
+    "message": "使い方"
+  },
+  "optUsageP": {
+    "message": "ChatGPTの会話を開き、右下の「画像DL」ボタン、ツールバーのアイコン、または Alt+Shift+I でパネルを開きます。ターンをクリックするとそのターンの画像を、「全ターン」で会話全体の画像を取得します。"
+  }
+}
