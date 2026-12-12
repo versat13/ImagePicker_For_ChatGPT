@@ -4,9 +4,9 @@
 
 ChatGPTの会話に出てきた画像を、ターン（質問と回答の1往復）ごとに選んで、ZIPファイルにまとめて保存するChrome拡張機能のソースコードです。
 
-> **配布は Chrome ウェブストアのみです（公開準備中）。** このリポジトリはソースコードの公開用で、ここからのリリースや配布は行いません。
+> **配布は Chrome ウェブストアのみです**
 >
-> OpenAIとは関係のない非公式ツールです。ChatGPTはOpenAIの商標です。
+> ChatGPTはOpenAIの商標です。
 
 [English](#english)
 
@@ -54,9 +54,9 @@ ChatGPTの会話に出てきた画像を、ターン（質問と回答の1往復
 
 Source code of a Chrome extension that lets you pick images from your ChatGPT conversations turn by turn and save them as a ZIP file — deep research reference images, generated images, and image files created by code.
 
-> **Distributed only through the Chrome Web Store (coming soon).** This repository publishes the source code only; there are no releases or downloads here.
+> **Distributed only through the Chrome Web Store.**
 >
-> Unofficial tool, not affiliated with or endorsed by OpenAI. ChatGPT is a trademark of OpenAI.
+> ChatGPT is a trademark of OpenAI.
 
 ### Features
 
