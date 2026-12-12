@@ -1,7 +1,7 @@
 # Image Picker for ChatGPT
-https://chromewebstore.google.com/detail/image-picker-for-chatgpt/johcjicgkaenkkkalgpbmaheklcnjfbj
-<img src="extension/icons/128.png" width="64" alt="">
 
+<img src="extension/icons/128.png" width="64" alt="">
+https://chromewebstore.google.com/detail/image-picker-for-chatgpt/johcjicgkaenkkkalgpbmaheklcnjfbj
 ChatGPTの会話に出てきた画像を、ターン（質問と回答の1往復）ごとに選んで、ZIPファイルにまとめて保存するChrome拡張機能のソースコードです。
 
 > **配布は Chrome ウェブストアのみです**
