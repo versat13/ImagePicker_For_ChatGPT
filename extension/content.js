@@ -4,7 +4,18 @@
   window.__cipLoaded = true;
 
   // ───────────────────────── 設定 ─────────────────────────
-  const SEL = {
+  // 動作するサイト。ChatGPT と Gemini で画面の構造や画像の置き場が違うので、サイトごとに分けて扱う
+  const IS_GEMINI = /(^|\.)gemini\.google\.com$/.test(location.hostname);
+  const SITE = IS_GEMINI ? 'gemini' : 'chatgpt';
+  const ACC = IS_GEMINI ? '#1a73e8' : '#10a37f';
+  const SEL = IS_GEMINI ? {
+    // Gemini: 1往復 = .conversation-container（中に <user-query> と <model-response>）。会話データAPIは使えない
+    turn: '.conversation-container',
+    userUnit: 'user-query',
+    msgIdAttrs: [],
+    heading: 'h1, h2, h3, h4',
+    favicon: '[data-d-component="favicon"], bard-avatar',
+  } : {
     turn: '[data-turn-key]',
     // 新しい画面構造では data-message-author-role が無い場合があるため、複数の候補で探す
     userUnit: '[data-message-author-role="user"], [data-user-message-bubble="true"], [data-content-search-unit-key$=":user"], [data-chatgpt-search-unit-key$=":user"]',
@@ -12,6 +23,30 @@
     heading: '[data-d-component="title"], h1, h2, h3, h4',
     favicon: '[data-d-component="favicon"]',
   };
+
+  // ターン（1往復）の要素と、それを見分けるキー
+  const turnIds = new WeakMap();
+  let turnSeq = 0;
+  function turnKeyOf(e) {
+    if (!IS_GEMINI) return e.getAttribute('data-turn-key');
+    const a = e.id || e.getAttribute('data-turn-id') || e.getAttribute('data-message-id');
+    if (a) return 'g:' + a;
+    if (!turnIds.has(e)) turnIds.set(e, 'g#' + ++turnSeq);
+    return turnIds.get(e);
+  }
+  // Gemini: ユーザー発言を1つだけ含む、いちばん大きい親要素をターンとみなす（.conversation-container が見つからないときの代替）
+  function geminiTurnRoot(u) {
+    let p = u;
+    while (p.parentElement && p.parentElement !== document.body && !p.parentElement.matches('infinite-scroller, main, #chat-history')
+      && p.parentElement.querySelectorAll(SEL.userUnit).length === 1) p = p.parentElement;
+    return p;
+  }
+  function rawTurns() {
+    if (!IS_GEMINI) return [...document.querySelectorAll(SEL.turn)];
+    const a = [...document.querySelectorAll(SEL.turn)].filter((e) => e.querySelectorAll(SEL.userUnit).length === 1);
+    if (a.length) return a;
+    return [...new Set([...document.querySelectorAll(SEL.userUnit)].map(geminiTurnRoot))];
+  }
 
   // 表示文言は _locales/<言語>/messages.json から取得（ブラウザの言語で自動切替）。{0} {1} … を差し込む
   const L = (key, ...subs) => {
@@ -26,10 +61,45 @@
   const KINDS = Object.fromEntries(Object.entries(KIND_COLORS).map(([k, color]) =>
     [k, { label: L('kind_' + k), folder: L('folder_' + k), desc: L('kindDesc_' + k), color }]));
   const KIND_ORDER = ['gen', 'web', 'link', 'upload'];
-  const GEN_ALT = /generated image|image generated|created image|生成された画像|生成画像|画像を生成|作成された画像/i;
+  const GEN_ALT = /generated image|image generated|created image|生成された画像|生成画像|画像を生成|作成された画像|AI\s*生成/i;
   // ChatGPT自身のファイル置き場（生成画像・コード実行のグラフ・添付画像など）
   const FILE_HOST = /(oaiusercontent\.com|oaidalleapi|\/backend-api\/(estuary|files)|sdmntpr)/i;
   const OWN_HOST = /^https:\/\/([^/]*\.)?(chatgpt\.com|openai\.com|oaiusercontent\.com)\//i;
+  // 外部サイトのリンクかどうかの判定に使う「そのサービス自身のホスト」
+  const OWN_NAMES = IS_GEMINI ? /(^|\.)(google\.com|googleusercontent\.com|gstatic\.com)$/ : /(^|\.)(chatgpt\.com|openai\.com|oaiusercontent\.com)$/;
+  // Gemini: 生成画像は lh3.googleusercontent.com/gg/…、プロフィール画像は /a/…
+  const GEMINI_GEN_SRC = /googleusercontent\.com\/(gg|gg-dl)\//i;
+  const GEMINI_GEN_BOX = 'generated-image, single-image, .generated-image-container, [data-test-id*="generated-image"]';
+  const GEMINI_AVATAR = /googleusercontent\.com\/a(-)?\//i;
+  // Gemini の画像URLは末尾の =w640-h640 などが表示サイズ。=d にすると元の大きさのファイルが取れる
+  function geminiFull(src) {
+    if (!/^https:\/\/[^/]*googleusercontent\.com\//i.test(src) || GEMINI_AVATAR.test(src)) return '';
+    const m = src.match(/^(.+)=([^=/?#]*)$/);
+    if (!m || !/^(?:[whs]\d+|d|k)(?:-[a-z0-9]+)*$/i.test(m[2]) || m[2] === 'd') return '';
+    return `${m[1]}=d`;
+  }
+  const cleanAlt = (a) => (IS_GEMINI ? a.replace(/^\s*(AI[\s-]*generated image|AI\s*生成画像)\s*[:：]\s*/i, '') : a);
+  // 質問文: Gemini は読み上げ用の「You said」などが先頭に入るので取り除く
+  // （実機で確認: .query-text の中の隠し見出しに「あなたのプロンプト」＋本文が入っているため、textContent をそのまま使うと二重になる）
+  function visibleText(root) {
+    let out = '';
+    const walk = (n) => {
+      for (const c of n.childNodes) {
+        if (c.nodeType === 3) out += c.nodeValue;
+        else if (c.nodeType === 1 && !c.matches('.cdk-visually-hidden, .sr-only, script, style')) {
+          walk(c);
+          if (/^(P|LI|DIV|BR|H[1-6])$/.test(c.tagName)) out += ' ';
+        }
+      }
+    };
+    walk(root);
+    return out.replace(/\s+/g, ' ').trim();
+  }
+  function userLabelText(u) {
+    if (!u) return '';
+    if (!IS_GEMINI) return txt(u);
+    return visibleText(u.querySelector('.query-text') || u).replace(/^(You said|あなたのプロンプト|あなたの発言)\s*[:：]?\s*/i, '');
+  }
 
   // ───────────────────────── ユーティリティ ─────────────────────────
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -40,8 +110,14 @@
       .replace(/[\s　]+/g, '_')
       .replace(/^[._]+|[._]+$/g, '')
       .slice(0, max);
-  const srcKey = (src) => (src.length > 300 ? src.slice(0, 150) + src.slice(-150) : src);
-  const convId = () => location.pathname.match(/\/c\/([\w-]+)/)?.[1] || '';
+  // 同じ画像の別サイズ（=w640 と =s1024 など）は同じ画像として扱う
+  const srcKey = (src) => {
+    if (IS_GEMINI && /googleusercontent\.com\//.test(src)) src = src.replace(/=(?:[whs]\d+|d)(?:-[a-z0-9]+)*(?=\?|$)/i, '');
+    return src;
+  };
+  const convId = () => (IS_GEMINI
+    ? location.pathname.match(/\/(?:app|share)\/([\w-]{8,})/)?.[1] || location.pathname.match(/\/gem\/[\w-]+\/([\w-]{8,})/)?.[1] || ''
+    : location.pathname.match(/\/c\/([\w-]+)/)?.[1] || '');
   const norm = (s) => String(s || '').replace(/\s+/g, '').slice(0, 40);
 
   function fmtTime(sec, full = false) {
@@ -67,6 +143,11 @@
     if (img.closest(SEL.favicon)) return true;
     const r = img.getBoundingClientRect();
     return r.width > 0 && (r.width < 64 || r.height < 48);
+  }
+  function tinyImg(img) {
+    if (img.closest(SEL.favicon)) return true;
+    const w = img.naturalWidth || img.getBoundingClientRect().width;
+    return w > 0 && w < 32;
   }
   function tooSmall(img) {
     const w = img.naturalWidth || img.getBoundingClientRect().width;
@@ -94,7 +175,7 @@
     if (n.matches('.sr-only, .visually-hidden, [aria-hidden="true"]')) return true;
     const r = n.getBoundingClientRect();
     if (r.width <= 2 || r.height <= 2) return true;
-    return /^(あなたの発言|ChatGPT\s*の?(応答|発言)?\s*[:：]|You said|ChatGPT said)/i.test(txt(n));
+    return /^(あなたの発言|あなたのプロンプト|ChatGPT\s*の?(応答|発言)?\s*[:：]|Gemini\s*の?(回答|応答|発言)|You said|ChatGPT said|Gemini said)/i.test(txt(n));
   }
 
   function hasCarouselAncestor(img) {
@@ -109,11 +190,16 @@
     if (!a) return null;
     try {
       const h = new URL(a.href).hostname;
-      return /(^|\.)(chatgpt\.com|openai\.com|oaiusercontent\.com)$/.test(h) ? null : a;
+      return OWN_NAMES.test(h) ? null : a;
     } catch { return null; }
   }
   function classify(img, src, { inUser, inContent }) {
     if (inUser) return 'upload';
+    if (IS_GEMINI) {
+      if (GEN_ALT.test(img.alt || '') || img.closest(GEMINI_GEN_BOX) || GEMINI_GEN_SRC.test(src)) return 'gen';
+      if (externalLink(img)) return 'link';
+      return /^(data|blob):/.test(src) ? 'gen' : 'web';
+    }
     if (forceInclude.has(img) || GEN_ALT.test(img.alt || '') || img.closest('[class*="imagegen"], [data-testid*="image-gen"], [data-testid*="imagegen"]')) return 'gen';
     if (inContent || hasCarouselAncestor(img)) return 'web';
     if (externalLink(img)) return 'link';
@@ -127,7 +213,7 @@
   const conv = { token: null, id: null, loading: null, lastSync: 0, ok: false };
   async function authHeaders(renew) {
     if (!conv.token || renew) {
-      const r = await fetch('/api/auth/session', { credentials: 'include' });
+      const r = await fetch('/api/auth/session', { signal: AbortSignal.timeout(30000), credentials: 'include' });
       if (!r.ok) throw new Error('session ' + r.status);
       conv.token = (await r.json())?.accessToken || null;
       if (!conv.token) throw new Error('no token');
@@ -138,8 +224,8 @@
     return h;
   }
   async function apiGet(path) {
-    let res = await fetch(path, { credentials: 'include', headers: await authHeaders() });
-    if (res.status === 401 || res.status === 403) res = await fetch(path, { credentials: 'include', headers: await authHeaders(true) });
+    let res = await fetch(path, { signal: AbortSignal.timeout(30000), credentials: 'include', headers: await authHeaders() });
+    if (res.status === 401 || res.status === 403) res = await fetch(path, { signal: AbortSignal.timeout(30000), credentials: 'include', headers: await authHeaders(true) });
     if (!res.ok) throw new Error(`${path} ${res.status}`);
     return res.json();
   }
@@ -199,13 +285,13 @@
   // 切り替えた時点で画面にあった要素に印を付け、同じ要素・同じキーのままなら無視する
   // （ChatGPTが要素を使い回して中身を入れ替えた場合に備え、キーと質問文の両方が同じときだけ前の会話のものとみなす）
   const staleEls = new WeakMap(); // 要素 -> 切り替え時の「キー|質問文」
-  const staleSig = (e) => `${e.getAttribute('data-turn-key')}|${norm(domLabel(e))}`;
+  const staleSig = (e) => `${turnKeyOf(e)}|${norm(domLabel(e))}`;
   const isStale = (e) => staleEls.has(e) && staleEls.get(e) === staleSig(e);
-  const liveTurns = () => [...document.querySelectorAll(SEL.turn)].filter((e) => !isStale(e));
+  const liveTurns = () => rawTurns().filter((e) => !isStale(e));
 
   function domLabel(el) {
     const users = [...el.querySelectorAll(SEL.userUnit)];
-    const t = txt(users[0]).slice(0, 240);
+    const t = userLabelText(users[0]).slice(0, 240);
     if (t) return t;
     return users.some((u) => u.querySelector('img')) ? L('imageOnly') : '';
   }
@@ -223,7 +309,7 @@
   function domTurnId(el) {
     const mid = userMsgId(el);
     if (mid && (turns.has(mid) || !conv.ok)) return mid;
-    const key = el.getAttribute('data-turn-key') || mid;
+    const key = turnKeyOf(el) || mid;
     if (alias.has(key)) return alias.get(key);
     if (mid) return mid;
     return key;
@@ -261,7 +347,7 @@
     if (conv.ok) ids.forEach((id, i) => {
       if (turns.has(id) && !turns.get(id).local) return;
       const hit = guessId(els, ids, i);
-      if (hit) { alias.set(els[i].getAttribute('data-turn-key') || id, hit); ids[i] = hit; } else unknown = true;
+      if (hit) { alias.set(turnKeyOf(els[i]) || id, hit); ids[i] = hit; } else unknown = true;
     });
     ids.forEach((id, i) => id && elCache.set(id, els[i]));
     els.forEach((e, i) => {
@@ -287,7 +373,8 @@
 
   async function syncConversation() {
     const id = convId();
-    if (!id) { conv.ok = false; return false; }
+    // Gemini には会話データを読む手段がないため、画面に読み込まれているターンだけで動く
+    if (!id || IS_GEMINI) { conv.ok = false; return false; }
     if (conv.loading && conv.loadingId === id) return conv.loading;
     conv.lastSync = Date.now();
     conv.loadingId = id;
@@ -313,7 +400,7 @@
           const i = els.indexOf(elCache.get(t.id));
           const hit = i >= 0 ? guessId(els, ids, i) : null;
           if (hit) {
-            alias.set(els[i].getAttribute('data-turn-key') || t.id, hit);
+            alias.set(turnKeyOf(els[i]) || t.id, hit);
             elCache.set(hit, els[i]);
             ids[i] = hit;
             const nt = turns.get(hit);
@@ -363,9 +450,12 @@
         const inUser = user || !!n.closest(SEL.userUnit);
         if (!user && inUser) return;
         const inContent = !!n.closest('[data-d-component="image"]');
-        if (!forceInclude.has(n) && ((!inContent && tooSmall(n)) || isIcon(n))) return;
+        // Gemini の添付画像は小さなサムネイルで表示されるので、ふつうの小ささの基準では落としてしまう。本物のアイコンだけ除く
+        const skipSmall = IS_GEMINI && inUser ? tinyImg(n) : (!inContent && tooSmall(n)) || isIcon(n);
+        if (!forceInclude.has(n) && skipSmall) return;
         const src = n.currentSrc || n.src;
         if (!src || seenSrc.has(srcKey(src))) return;
+        if (IS_GEMINI && GEMINI_AVATAR.test(src)) return; // プロフィール画像
         seenEl.add(n);
         seenSrc.add(srcKey(src));
         const kind = classify(n, src, { inUser, inContent });
@@ -377,8 +467,12 @@
         items.push({
           key: `${turnId}|${srcKey(src)}`,
           turnId, section, noHead, code: sectionCode(section), idx: 0, src, kind,
-          full: ((b) => (b && b !== src ? b : ''))(bestSrc(n)),
-          alt: n.alt || '',
+          originalId: IS_GEMINI && src.startsWith('blob:') ? n.dataset.cipId : '',
+          previewW: n.naturalWidth, previewH: n.naturalHeight,
+          imageId: n.getAttribute('data-image-id') || '',
+          createdAt: n.getAttribute('data-created-at') || '',
+          full: (IS_GEMINI ? geminiFull(src) : '') || ((b) => (b && b !== src ? b : ''))(bestSrc(n)),
+          alt: cleanAlt(n.alt || ''),
           caption: row ? txt(row.querySelector('strong')) : '',
           note: txt(row ? row.querySelector('p[data-d-size="xs"]') : null),
           link: (linkEl?.href || '').replace(/[?&]utm_source=chatgpt\.com/, ''),
@@ -405,7 +499,7 @@
 
   // ───────────────────────── スクロール・カルーセル ─────────────────────────
   function findScroller() {
-    const first = document.querySelector(SEL.turn) || document.querySelector('main');
+    const first = rawTurns()[0] || document.querySelector('main');
     let el = first;
     while (el && el !== document.body) {
       const o = getComputedStyle(el).overflowY;
@@ -432,9 +526,9 @@
   // ChatGPTが古い発言を読み込んでいる最中か（「過去のメッセージを読み込み中…」などの表示）
   function loadingOlder(sc) {
     const scope = sc === document.scrollingElement ? document.querySelector('main') || document.body : sc;
-    return [...scope.querySelectorAll('[data-loading-indicator], [role="status"]')].some((e) => {
+    return [...scope.querySelectorAll('[data-loading-indicator], [role="status"], mat-progress-spinner, .loading-history-spinner')].some((e) => {
       const r = e.getBoundingClientRect();
-      return r.height > 0 && (e.matches('[data-loading-indicator]') || /読み込み|loading/i.test(txt(e)));
+      return r.height > 0 && (e.matches('[data-loading-indicator], mat-progress-spinner, .loading-history-spinner') || /読み込み|loading/i.test(txt(e)));
     });
   }
 
@@ -502,8 +596,25 @@
     sc.scrollTop += e.getBoundingClientRect().top - top - v.off;
   }
 
+  // Gemini: 会話の最上部へ戻って古いやり取りを読み込み、増えなくなるまで繰り返す（ChatGPTは会話データで全ターンが分かるので不要）
+  async function loadAllHistory(isCancelled, onCount) {
+    const sc = findScroller();
+    let last = -1, stable = 0;
+    for (let g = 0; g < 300 && stable < 3; g++) {
+      if (isCancelled()) return false;
+      sc.scrollTop = 120; await sleep(120);
+      sc.scrollTop = 0;
+      await sleep(700);
+      refreshTurns();
+      const n = rawTurns().length;
+      onCount?.(n);
+      if (n === last && !loadingOlder(sc)) stable++; else { stable = 0; last = n; }
+    }
+    return true;
+  }
+
   async function expandCarousels(scope, onNew, isCancelled) {
-    if (!scope) return;
+    if (!scope || IS_GEMINI) return;
     const arrows = [...scope.querySelectorAll('[data-photo-carousel-arrow]')];
     const roots = new Set(arrows.map((a) => a.parentElement));
     const off = (b) => b.disabled || b.getAttribute('aria-disabled') === 'true';
@@ -562,7 +673,7 @@
     return out;
   }
   async function expandSeries(scope, onNew, isCancelled) {
-    if (!scope) return;
+    if (!scope || IS_GEMINI) return;
     for (const { big, btns, thumbs } of findSeries(scope)) {
       const first = big.currentSrc || big.src;
       const shown = new Set([first]);
@@ -593,6 +704,7 @@
   // ファイルの一覧は「ほか6件」で折りたたまれていることがあるので、先に開く（終わったら元に戻す）
   async function expandFileLists(scope) {
     const opened = [];
+    if (IS_GEMINI) return opened;
     for (const b of scope.querySelectorAll('button[aria-expanded="false"][aria-controls]')) {
       const list = document.getElementById(b.getAttribute('aria-controls'));
       if (!list || !list.querySelector('[class*="resource-row"], button[aria-label*="プレビュー"], button[aria-label*="preview" i]')) continue;
@@ -604,6 +716,7 @@
   }
   function findFileCards(scope) {
     const cards = [], names = new Set();
+    if (IS_GEMINI) return cards;
     const add = (name, card) => {
       name = (name || '').trim();
       if (!IMG_FILE.test(name) || names.has(name) || !card || !scope.contains(card) || card.closest(SEL.userUnit)) return;
@@ -718,9 +831,11 @@
   }
 
   // 全ターン: 会話の最上部から最下部まで少しずつスクロールし、描画された全ターンを読み取る
-  async function collectAll(isCancelled, progress) {
+  async function collectAll(isCancelled, progress, onHistory) {
+    if (IS_GEMINI && !(await loadAllHistory(isCancelled, onHistory))) return null;
     const sc = findScroller();
     const orig = sc.scrollTop;
+    const view = IS_GEMINI ? saveView() : null; // 上に古い発言が読み込まれて高さが変わるので、元の位置はターンで覚える
     const per = new Map();
     const filesDone = new Set();
     const collect = () => {
@@ -758,7 +873,7 @@
       if (isCancelled()) return null;
       collect();
     } finally {
-      sc.scrollTop = orig;
+      if (IS_GEMINI) { if (view) await restoreView(view); } else sc.scrollTop = orig;
     }
     return per;
   }
@@ -766,17 +881,62 @@
   // ───────────────────────── 取得 ─────────────────────────
   const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif', 'image/svg+xml': 'svg', 'image/bmp': 'bmp' };
 
-  async function fetchDirect(url, credentials) {
-    const res = await fetch(url, { credentials });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const blob = await res.blob();
-    return { bytes: new Uint8Array(await blob.arrayBuffer()), type: blob.type };
+  let downloadController;
+  const lastErrors = new Map();
+  function responseName(header) {
+    if (!header) return '';
+    const ext = header.match(/(?:^|;)\s*filename\*=utf-8'[^']*'([^;]+)/i);
+    if (ext) try { return decodeURIComponent(ext[1].trim()); } catch {}
+    const m = header.match(/(?:^|;)\s*filename\s*=\s*(?:"([^"]+)"|([^;]+))/i);
+    return (m?.[1] || m?.[2] || '').trim();
+  }
+  async function fetchDirect(url, credentials, signal) {
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal?.throwIfAborted();
+    signal?.addEventListener('abort', abort);
+    const timer = setTimeout(abort, 30000);
+    try {
+      const res = await fetch(url, { credentials, signal: controller.signal });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return { bytes: new Uint8Array(await res.arrayBuffer()),
+        type: (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase(),
+        original: responseName(res.headers.get('content-disposition')) };
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
+    }
   }
   // 1) ページから直接 2) 拡張機能のバックグラウンド経由（外部サイトは許可が必要）
-  async function fetchBytes(url) {
-    if (/^(data|blob):/.test(url)) return fetchDirect(url, 'omit');
-    try { return await fetchDirect(url, OWN_HOST.test(url) ? 'include' : 'omit'); } catch { /* 次へ */ }
-    const r = await chrome.runtime.sendMessage({ type: 'fetch-image', url });
+  // 表示中の <img> を描き直して PNG にする（blob: がすでに破棄されている場合の代替。画素は表示されているものと同じ）
+  async function bytesFromImg(url) {
+    const img = [...document.images].find((i) => (i.currentSrc || i.src) === url && i.naturalWidth > 0);
+    if (!img) throw new Error('image element not found');
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext('2d').drawImage(img, 0, 0);
+    const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
+    if (!blob) throw new Error('canvas export failed');
+    return { bytes: new Uint8Array(await blob.arrayBuffer()), type: 'image/png' };
+  }
+  async function fetchBytes(url, signal) {
+    if (/^(data|blob):/.test(url)) {
+      try { return await fetchDirect(url, 'omit', signal); } catch (e) { if (!/^blob:/.test(url)) throw e; return bytesFromImg(url); }
+    }
+    // Gemini の画像は Cookie なしで取れることが多い。取れなければ拡張機能側（Cookie付き）で取り直す
+    try { return await fetchDirect(url, !IS_GEMINI && OWN_HOST.test(url) ? 'include' : 'omit', signal); } catch { /* 次へ */ }
+    return bgFetch(url, signal);
+  }
+  // 拡張機能側（background）で取得する。CORS の制限を受けず、ChatGPT・Gemini関連のホストには Cookie も送る
+  async function bgFetch(url, signal) {
+    signal?.throwIfAborted();
+    const id = crypto.randomUUID();
+    const abort = () => chrome.runtime.sendMessage({ type: 'abort-image', id }).catch(() => {});
+    signal?.addEventListener('abort', abort);
+    let r;
+    try { r = await chrome.runtime.sendMessage({ type: 'fetch-image', url, id }); }
+    finally { signal?.removeEventListener('abort', abort); }
+    signal?.throwIfAborted();
     if (!r?.ok) {
       const err = new Error(r?.error || 'background fetch failed');
       err.needPermission = !!r?.needPermission;
@@ -785,40 +945,121 @@
     const bin = atob(r.b64);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return { bytes, type: r.type.split(';')[0].trim() };
+    return { bytes, original: responseName(r.disposition), type: r.type.split(';')[0].trim().toLowerCase() };
   }
 
   function sniffExt(bytes, type) {
-    if (EXT[type]) return EXT[type];
-    const h = [...bytes.slice(0, 12)];
-    if (h[0] === 0x89 && h[1] === 0x50) return 'png';
-    if (h[0] === 0xff && h[1] === 0xd8) return 'jpg';
-    if (h[0] === 0x47 && h[1] === 0x49) return 'gif';
-    if (h[0] === 0x52 && h[1] === 0x49 && h[8] === 0x57) return 'webp';
-    return 'img';
+    const h = String.fromCharCode(...bytes.subarray(0, 64));
+    if (h.startsWith('\x89PNG\r\n\x1a\n')) return 'png';
+    if (h.startsWith('\xff\xd8\xff')) return 'jpg';
+    if (/^GIF8[79]a/.test(h)) return 'gif';
+    if (h.startsWith('RIFF') && h.slice(8,12) === 'WEBP') return 'webp';
+    if (h.startsWith('BM')) return 'bmp';
+    if (h.slice(4,8) === 'ftyp' && /avi[fs]/.test(h.slice(8))) return 'avif';
+    if (type === 'image/svg+xml' && new DOMParser().parseFromString(new TextDecoder().decode(bytes), 'image/svg+xml').documentElement.localName === 'svg') return 'svg';
+    return '';
+  }
+  async function checked(r) {
+    const ext = sniffExt(r.bytes, r.type);
+    if (!ext) throw new Error(L('invalidImage'));
+    r.type = Object.keys(EXT).find(k => EXT[k] === ext);
+    const size = await imageSize(r.bytes, r.type);
+    if (!size.w && ext !== 'svg') throw new Error(L('invalidImage'));
+    return Object.assign(r, size);
   }
 
   const labelOfTurn = (id) => turns.get(id)?.label || L('turnN', turnNo(id));
   // 「生成画像1」「Generated image」など中身を表さない代替テキストはファイル名に使わない
   const GENERIC_ALT = /^(生成(された)?画像|生成画像|generated image|uploaded image|output image|image|画像|写真|photo|picture)\s*\d*$/i;
-  // 見出しあり: t5_E1-a01_01_説明.png ／ 見出しなし（生成画像など）: t5_01_質問の冒頭.png
-  function fileBase(it) {
-    if (it.fname) return `t${turnNo(it.turnId)}_${safe(it.fname.replace(/\.[^.]+$/, ''), 60) || 'file'}`;
+  // ───────────────────────── 名前のテンプレート ─────────────────────────
+  // {変数} と {変数:数字} で組み立てる。数字は、数値の変数なら桁数、文字の変数なら最大文字数。
+  // 値が空の変数は、その直後の区切り（_ - . 空白）ごと省く。拡張子は自動で付く。既定のテンプレートは従来と同じ名前になる
+  const TPL_DEFAULT = { file: 't{turn}_{code}_{n}_{label}', zip: '{site}_images_{date}_{time}_{conv}', folder: '{kindfolder}' };
+  const TPL_VARS = ['original','id','width','height','format','created','hash','turn', 'n', 'seq', 'label', 'code', 'section', 'question', 'alt', 'kind', 'kindfolder', 'title', 'conv', 'date', 'time', 'site', 'count'];
+  const TPL_ZIP_VARS = ['site', 'date', 'time', 'conv', 'title', 'count'];
+  const TPL_PAD = { n: 2, seq: 3 };
+  const TPL_MAX = { label: 50, code: 24, section: 40, question: 30, alt: 50, title: 40, conv: 8, kindfolder: 40, kind: 20, site: 20, date: 8, time: 4 };
+  function expandTpl(tpl, vars, max = {}) {
+    let dropLead = false;
+    return String(tpl).split(/(\{\w+(?::\d+)?\})/).map((part, i) => {
+      if (i % 2 === 0) {
+        const lit = dropLead ? part.replace(/^[_\-. \u3000]/, '') : part;
+        dropLead = false;
+        return lit;
+      }
+      const [, name, num] = part.match(/^\{(\w+)(?::(\d+))?\}$/);
+      let v = TPL_VARS.includes(name) ? vars[name] : '';
+      if (typeof v === 'function') v = v();
+      let out = '';
+      if (v !== null && v !== undefined && v !== '') {
+        out = typeof v === 'number' ? String(v).padStart(num ? Math.min(120, +num) : TPL_PAD[name] || 0, '0') : safe(v, num ? Math.min(120, +num) : max[name] ?? TPL_MAX[name] ?? 60);
+      }
+      dropLead = out === '';
+      return out;
+    }).join('');
+  }
+  const cleanSeg = (x) => x.replace(/[\\:*?"<>|\u0000-\u001f]/g, ' ').replace(/[\s\u3000]+/g, '_').replace(/^[._]+|[._]+$/g, '').slice(0, 120);
+  // 「/」でフォルダ分け。空の階層や「..」は取り除く
+  const renderPath = (tpl, vars, max) => expandTpl(tpl, vars, max).split('/').map(cleanSeg).filter(Boolean).join('/');
+
+  // 保存する画像の通し番号（選択順）。選択が変わるたびに作り直す
+  let seqMap = new Map();
+  const seqOf = (it) => seqMap.get(it.key) ?? items.indexOf(it) + 1;
+  const stampParts = () => {
+    const d = new Date(), z = (x) => String(x).padStart(2, '0');
+    return { date: `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}`, time: `${z(d.getHours())}${z(d.getMinutes())}` };
+  };
+
+  function nameVars(it) {
     const raw = (it.caption || it.alt || '').trim();
-    const label = GENERIC_ALT.test(raw) ? '' : raw;
-    const n = String(it.idx).padStart(2, '0');
-    const t = turnNo(it.turnId);
-    if (it.noHead) {
-      const q = turns.get(it.turnId)?.label;
-      const qs = q && q !== L('imageOnly') ? safe(q, 30) : '';
-      return `t${t}_${n}_${qs || safe(label, 30) || 'image'}`;
-    }
-    return `t${t}_${safe(it.code, 24)}_${n}${label ? '_' + safe(label, 50) : ''}`;
+    const alt = GENERIC_ALT.test(raw) ? '' : raw;
+    const q = turns.get(it.turnId)?.label;
+    const hasQ = q && q !== L('imageOnly') && safe(q, 30);
+    let label, max = 50;
+    if (it.fname) { label = it.fname.replace(/\.[^.]+$/, '') || 'file'; max = 60; }
+    else if (it.noHead) { label = hasQ ? q : safe(alt, 30) ? alt : 'image'; max = 30; }
+    else label = alt;
+    return {
+      vars: {
+        original: it.output?.original || label, id: it.imageId || '',
+        width: it.output?.w, height: it.output?.h, format: it.output?.ext,
+        created: /^\d{4}-\d{2}-\d{2}/.test(it.createdAt || '') ? it.createdAt : '',
+        hash: it.output?.hash,
+        turn: turnNo(it.turnId),
+        n: it.fname ? '' : it.idx ?? '',
+        seq: seqOf(it),
+        label,
+        code: it.fname || it.noHead ? '' : it.code || '',
+        section: it.section || '',
+        question: labelOfTurn(it.turnId) || 'turn',
+        alt: raw,
+        kind: it.kind,
+        kindfolder: KINDS[it.kind]?.folder || '',
+        title: () => convTitle(),
+        conv: convId().slice(0, 8),
+        site: SITE,
+        ...stampParts(),
+      },
+      max: { label: max, original: 120 },
+    };
+  }
+  // 既定: 見出しあり t5_E1-a01_01_説明 ／ 見出しなし（生成画像など）t5_01_質問の冒頭
+  function fileBase(it) {
+    const { vars, max } = nameVars(it);
+    return renderPath((settings.nameTpl || '').trim() || TPL_DEFAULT.file, vars, max) || renderPath(TPL_DEFAULT.file, vars, max) || 'image';
   }
   function folderOf(it) {
-    if (settings.folder === 'kind') return KINDS[it.kind].folder + '/';
-    if (settings.folder === 'turn') return `t${String(turnNo(it.turnId)).padStart(2, '0')}_${safe(labelOfTurn(it.turnId), 30) || 'turn'}/`;
-    return '';
+    const tpl = settings.folder === 'kind' ? '{kindfolder}' : settings.folder === 'turn' ? 't{turn:2}_{question:30}' : settings.folder === 'custom' ? settings.folderTpl || '' : '';
+    if (!tpl.trim()) return '';
+    const { vars, max } = nameVars(it);
+    const path = renderPath(tpl, vars, max);
+    return path ? path + '/' : '';
+  }
+  // ZIP名は「/」を使えない。取得した枚数 count も使える
+  function zipName(count, retry) {
+    const vars = { site: SITE, ...stampParts(), conv: convId().slice(0, 8), title: () => convTitle(), count };
+    const name = renderPath(((settings.zipTpl || '').trim() || TPL_DEFAULT.zip).replace(/\//g, '_'), vars) || `${SITE}_images`;
+    return `${name}${retry ? '_retry' : ''}.zip`;
   }
 
   async function imageSize(bytes, type) {
@@ -834,7 +1075,82 @@
     return [...d].map((b) => b.toString(16).padStart(2, '0')).join('');
   }
 
-  async function fetchAll(rows, concurrency, onProgress, isCancelled) {
+  // Gemini の元画像: 画面の画像（blob:）の大元のURLを、ページ側の記録（gemini_hook.js）に尋ねる
+  let reqSeq = 0;
+  function resolveRoots(ids) {
+    return new Promise((resolve) => {
+      const req = `r${++reqSeq}_${Date.now()}`;
+      let t = 0;
+      const done = (roots) => { window.removeEventListener('message', on); clearTimeout(t); resolve(roots); };
+      const on = (e) => { const d = e.data; if ((e.source === window || !e.source) && d && d.cip === 'resolved' && d.req === req) done(d.roots || {}); };
+      t = setTimeout(() => done({}), 3000);
+      window.addEventListener('message', on);
+      window.postMessage({ cip: 'resolve', req, ids }, '*');
+    });
+  }
+  // 末尾を =d-I（ダウンロード用）に替える。Gemini 自身の「ダウンロード」と同じ取り方
+  function originalUrl(root) {
+    const u = new URL(root);
+    if (/=[^=/]*$/.test(u.pathname)) u.pathname = u.pathname.replace(/=[^=/]*$/, '=d-I'); else u.pathname += '=d-I';
+    u.searchParams.set('alr', 'yes');
+    return u.toString();
+  }
+  // 1回の取得。ページから（Cookieあり → なし）、だめなら拡張機能側から（Cookie付き）。経過は trace に残す（URLは残さない）
+  async function getHop(url, trace, signal) {
+    for (const cred of ['include', 'omit']) {
+      try {
+        return await fetchDirect(url, cred, signal);
+      } catch (e) { trace?.push(`page(${cred}) ${e.name || 'error'}`); }
+    }
+    try { return await bgFetch(url, signal); } catch (e) { trace?.push(`background ${e.message}`); throw e; }
+  }
+  // 画像は何段階かの取得で届く（途中の応答は次のURLを書いた文章、最後が画像）
+  async function fetchChain(url, trace, signal) {
+    let dispositionName = '';
+    for (let hop = 1; hop <= 5; hop++) {
+      const r = await getHop(url, trace, signal);
+      trace?.push(`step ${hop}: ${r.type || '?'} ${r.bytes.length} bytes`);
+      dispositionName = r.original || dispositionName;
+      if (sniffExt(r.bytes, r.type)) return { ...r, original: dispositionName };
+      if (r.bytes.length > 4000) throw new Error(L('invalidImage'));
+      const next = new TextDecoder().decode(r.bytes).trim();
+      if (!/^https:\/\/lh3\.(?:google|googleusercontent)\.com\//.test(next) || next.length > 4000) throw new Error('unexpected response');
+      url = next;
+    }
+    throw new Error('too many steps');
+  }
+  async function fetchOriginal(it, trace, signal) {
+    let root = '';
+    if (/^blob:/.test(it.src)) {
+      signal?.throwIfAborted();
+      const img = it.originalId ? null : [...document.images].find((i) => (i.currentSrc || i.src) === it.src);
+      const id = img?.dataset.cipId || it.originalId;
+      if (!id) throw new Error(L('needReload'));
+      root = (await resolveRoots([id]))[id] || '';
+    } else root = it.src;
+    if (!/^https:\/\/lh3\.googleusercontent\.com\/gg\//.test(root)) throw new Error('no original url');
+    return fetchChain(originalUrl(root), trace, signal);
+  }
+
+  // 保存形式の変換（canvas で描き直す）。JPEGは透明部分を白にする。アニメーションGIFは変換しない
+  const FORMATS = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+  async function convertImage(bytes, type, fmt, quality) {
+    const target = FORMATS[fmt];
+    if (!target || type === target || type === 'image/gif') return { bytes, type };
+    const bmp = await createImageBitmap(new Blob([bytes], { type }));
+    const c = document.createElement('canvas');
+    c.width = bmp.width; c.height = bmp.height;
+    const g = c.getContext('2d');
+    if (target === 'image/jpeg') { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }
+    g.drawImage(bmp, 0, 0);
+    bmp.close?.();
+    const blob = await new Promise((res) => c.toBlob(res, target, quality));
+    if (!blob || blob.type !== target) throw new Error('encode failed');
+    return { bytes: new Uint8Array(await blob.arrayBuffer()), type: target };
+  }
+
+  async function fetchAll(rows, concurrency, onProgress, isCancelled, signal, strict = false) {
+    const { format, quality, preferOriginal } = settings;
     const results = new Array(rows.length);
     let next = 0, done = 0;
     const worker = async () => {
@@ -843,11 +1159,32 @@
         const n = next++;
         const { it } = rows[n];
         try {
-          let r = null;
-          if (it.full) { try { r = { ...(await fetchBytes(it.full)), hi: true }; } catch { /* 表示中の画像へ */ } }
-          r = r || (await fetchBytes(it.src));
-          results[n] = { ok: true, ...r, ...(await imageSize(r.bytes, r.type)) };
+          let r, reason = '';
+          const wants = IS_GEMINI && preferOriginal && it.kind === 'gen';
+          if (wants) {
+            try {
+              r = await checked(await fetchOriginal(it, [], signal));
+              if (!r.w || !r.h || r.w < it.previewW || r.h < it.previewH) throw new Error(L('smaller'));
+              r.orig = true; r.hi = true;
+            } catch (e) {
+              r = null; reason = e.message;
+              if (strict && fallbackKeys.has(it.key)) throw e;
+            }
+          }
+          signal?.throwIfAborted();
+          if (!r && it.full) {
+            try { r = await checked(await fetchBytes(it.full, signal)); r.hi = true; }
+            catch { /* Try display source */ }
+          }
+          signal?.throwIfAborted();
+          if (!r) r = await checked(await fetchBytes(it.src, signal));
+          if (format && format !== 'keep' && r.type !== 'image/gif') {
+            try { Object.assign(r, await convertImage(r.bytes, r.type, format, (quality || 92) / 100)); }
+            catch { throw new Error(L('convertError') + ' ' + format); }
+          }
+          results[n] = { ok: true, ...r, reason };
         } catch (e) { results[n] = { ok: false, error: e.message, needPermission: e.needPermission }; }
+        if (isCancelled()) return;
         onProgress(++done, rows.length);
       }
     };
@@ -872,6 +1209,7 @@
 
   function makeZip(files) {
     const enc = new TextEncoder();
+    if (files.length >= 65535 || files.reduce((n,f) => n + 76 + 2 * enc.encode(f.name).length + f.bytes.length, 22) >= 0xffffffff) throw new Error(L('zipLimit'));
     const d = new Date();
     const dosTime = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
     const dosDate = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
@@ -933,7 +1271,14 @@
   const DEFAULTS = {
     cols: 3,
     folder: 'kind',
+    nameTpl: TPL_DEFAULT.file,
+    zipTpl: TPL_DEFAULT.zip,
+    folderTpl: TPL_DEFAULT.folder,
     dedupe: true,
+    preferOriginal: true,
+    format: 'keep',
+    quality: 92,
+    saveMode: 'zip',
     hideFab: false,
     show: { gen: true, web: true, link: true, upload: true },
     autoSelect: { gen: true, web: true, link: true, upload: false },
@@ -983,7 +1328,7 @@
     items = items.filter((i) => i.turnId !== id).concat(list);
     renumber();
     list.forEach((i) => { if (!old.has(i.key) && !i.dup && settings.autoSelect[i.kind]) selected.add(i.key); });
-    old.forEach((k) => { if (!list.some((i) => i.key === k)) selected.delete(k); });
+    old.forEach((k) => { if (!list.some((i) => i.key === k)) { selected.delete(k); failed.delete(k); lastErrors.delete(k); fallbackKeys.delete(k); } });
     const t = turns.get(id);
     if (t) { t.state = 'done'; t.count = list.length; }
   }
@@ -1020,28 +1365,33 @@
   }
 
   // ───────────────────────── UI ─────────────────────────
+  let refreshTplPreview = () => {};
+  let optEl = null;
   let host, shadow, listEl, statusEl, progEl, panelEl, fab, chipsEl, btnAll, btnZip, warnBar, warnText, btnRetry, btnGrant, lb;
+  const fallbackKeys = new Set();
   const failed = new Set(); // 保存に失敗した画像
   let permOrigins = []; // 許可があれば取れる配信元
 
   function showFailures(origins) {
     permOrigins = origins;
-    warnText.textContent = L('failText', failed.size);
+    warnText.textContent = [failed.size ? L('failText', failed.size) : '', fallbackKeys.size ? L('fallback', fallbackKeys.size) : '', ...new Set(lastErrors.values())].filter(Boolean).slice(0,4).join(' / ');
     btnGrant.style.display = origins.length ? '' : 'none';
-    warnBar.classList.toggle('show', failed.size > 0);
+    warnBar.classList.toggle('show', failed.size + fallbackKeys.size > 0);
   }
 
   // 色は変数にまとめ、ChatGPT側のテーマ（html.dark）に合わせて切り替える
   const STYLE = `
-    :host{all:initial;font:13px/1.45 system-ui,"Segoe UI","Hiragino Sans","Yu Gothic UI",sans-serif;--bg:#fff;--fg:#1f1f1f;--mut:#6b6b6b;--line:#dcdcdc;--soft:#f4f5f4;--soft2:#e3f2ec;--btn:#f6f6f6;--btnh:#ebebeb;--acc:#10a37f;--accTxt:#0a7558;--warnBg:#fff4d6;--warnFg:#6b4e00;--err:#c9302c}
+    :host{all:initial;font:13px/1.45 system-ui,"Segoe UI","Hiragino Sans","Yu Gothic UI",sans-serif;--bg:#fff;--fg:#1f1f1f;--mut:#6b6b6b;--line:#dcdcdc;--soft:#f4f5f4;--soft2:#e3f2ec;--btn:#f6f6f6;--btnh:#ebebeb;--acc:#10a37f;--accH:#0e8f70;--onAcc:#fff;--accTxt:#0a7558;--warnBg:#fff4d6;--warnFg:#6b4e00;--err:#c9302c;--fabBottom:96px}
     :host(.dark){--bg:#212121;--fg:#ececec;--mut:#a8a8a8;--line:#424242;--soft:#2a2a2a;--soft2:#24372f;--btn:#303030;--btnh:#3a3a3a;--accTxt:#5fd4ad;--warnBg:#4a3b10;--warnFg:#ffe39a;--err:#ff7b72}
+    :host(.gemini){--acc:#1a73e8;--accH:#1765cc;--accTxt:#1558b0;--soft2:#e8f0fe;--fabBottom:140px}
+    :host(.gemini.dark){--bg:#1e1f20;--soft:#282a2c;--btn:#2d2f31;--btnh:#3a3c3f;--line:#444746;--acc:#8ab4f8;--accH:#aecbfa;--onAcc:#062e6f;--accTxt:#8ab4f8;--soft2:#2b3a55}
     *{box-sizing:border-box;font:13px/1.45 system-ui,"Segoe UI","Hiragino Sans","Yu Gothic UI",sans-serif}
     button,select,input{font:inherit;color:inherit}
     :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
     .ico{display:inline-flex;align-items:center;justify-content:center;flex:none;line-height:0}
     .b,.ib,.pill,.fab{display:inline-flex;align-items:center;justify-content:center;gap:5px}
-    .fab{position:fixed;right:16px;bottom:96px;z-index:2147483646;height:36px;padding:0 14px;border-radius:999px;border:0;background:var(--acc);color:#fff;cursor:pointer;box-shadow:0 2px 10px #0004;font-size:13px;font-weight:600;letter-spacing:.02em;white-space:nowrap}
-    .fab:hover{background:#0e8f70}
+    .fab{position:fixed;right:16px;bottom:var(--fabBottom);z-index:2147483646;height:36px;padding:0 14px;border-radius:999px;border:0;background:var(--acc);color:var(--onAcc);cursor:pointer;box-shadow:0 2px 10px #0004;font-size:13px;font-weight:600;letter-spacing:.02em;white-space:nowrap}
+    .fab:hover{background:var(--accH)}
     .fab.hide{display:none}
     .panel{position:fixed;right:12px;top:12px;bottom:12px;width:480px;max-width:calc(100vw - 24px);z-index:2147483647;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 32px #0005;display:none;flex-direction:column;overflow:hidden}
     .panel.open{display:flex}
@@ -1055,8 +1405,8 @@
     .b:disabled{opacity:.5;cursor:default}
     .b.ic{padding:4px 8px;min-width:32px}
     .b.act{background:var(--soft2);border-color:var(--acc)}
-    .pri{background:var(--acc);color:#fff;border-color:var(--acc)}
-    .pri:hover{background:#0e8f70}
+    .pri{background:var(--acc);color:var(--onAcc);border-color:var(--acc)}
+    .pri:hover{background:var(--accH)}
     .stop{background:#d9534f;color:#fff;border-color:#d9534f}
     .stop:hover{background:#c9302c}
     .grp{display:inline-flex}
@@ -1099,7 +1449,7 @@
     .kinds span{display:inline-flex;align-items:center;gap:3px}
     .kinds i{width:8px;height:8px;border-radius:50%}
     .pill{flex:none;min-width:52px;text-align:center;font-size:12px;padding:1px 8px;border-radius:999px;font-variant-numeric:tabular-nums;white-space:nowrap}
-    .pill.sel{background:var(--acc);color:#fff}
+    .pill.sel{background:var(--acc);color:var(--onAcc)}
     .pill.part{background:color-mix(in srgb,var(--acc) 22%,var(--bg));color:var(--accTxt)}
     .pill.none{color:var(--accTxt);border:1px solid color-mix(in srgb,var(--acc) 55%,transparent)}
     .pill.zero{color:var(--mut);border:1px dashed var(--line)}
@@ -1141,6 +1491,22 @@
     .empty{padding:32px 8px;color:var(--mut);text-align:center}
     .optg{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;padding:8px;border-radius:8px;background:var(--soft);font-size:12px}
     .optg.hide{display:none}
+    .optg .col{display:flex;flex-direction:column;gap:4px;min-width:0}
+    .tpl{box-sizing:border-box;width:100%;min-height:28px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--fg);font:12px ui-monospace,Consolas,monospace}
+    .tpl[hidden]{display:none}
+    .mode{min-width:0;max-width:112px;padding:0 4px;cursor:pointer}
+    .row2{display:flex;gap:6px;align-items:center}
+    .tpl.q2{width:64px;flex:none}
+    .prev[hidden]{display:none}
+    .prev.chk{max-height:240px;overflow:auto}
+    .tplx{grid-column:1/-1;display:flex;flex-direction:column;gap:6px}
+    .vars{display:flex;flex-wrap:wrap;gap:4px}
+    .var{padding:1px 7px;border:1px solid var(--line);border-radius:999px;background:var(--btn);color:var(--fg);font:11px ui-monospace,Consolas,monospace;cursor:pointer}
+    .var:hover{background:var(--btnh)}
+    .hint{color:var(--mut);font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+    .hint.tplw{color:var(--err)}
+    .hint.tplw:empty{display:none}
+    .prev{padding:4px 6px;border-radius:6px;background:var(--bg);font:11px ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
     .optg label{display:inline-flex;gap:4px;align-items:center;margin-right:10px;cursor:pointer}
     .lb{position:fixed;inset:0;z-index:2147483647;background:#000d;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px}
     .lb.open{display:flex}
@@ -1149,7 +1515,7 @@
     .lb .info a{color:#8cc8ff}
     .lb .ctl{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
     .lb .b{background:#333;color:#fff;border-color:#666}
-    .lb .b.sel{background:var(--acc);border-color:var(--acc)}`;
+    .lb .b.sel{background:var(--acc);border-color:var(--acc);color:var(--onAcc)}`;
 
   function el(tag, props = {}, ...kids) {
     const e = document.createElement(tag);
@@ -1158,7 +1524,13 @@
     kids.forEach((k) => k != null && e.append(k));
     return e;
   }
-  const convTitle = () => (document.title || '').replace(/\s*[-|–]\s*ChatGPT\s*$/i, '').trim();
+  const convTitle = () => {
+    if (IS_GEMINI) {
+      const t = txt(document.querySelector('.conversation.selected .conversation-title, .selected .conversation-title'));
+      return t || (document.title || '').replace(/\s*[-|–]?\s*(Google\s+)?Gemini\s*$/i, '').trim();
+    }
+    return (document.title || '').replace(/\s*[-|–]\s*ChatGPT\s*$/i, '').trim();
+  };
   const status = (m) => { if (statusEl) statusEl.textContent = m; };
   const progress = (r) => {
     if (!progEl) return;
@@ -1169,8 +1541,18 @@
   // ChatGPTのテーマ（html の dark / light クラス）に合わせる。判断できなければOSの設定
   function syncTheme() {
     const c = document.documentElement.classList;
-    const dark = c.contains('dark') || (!c.contains('light') && matchMedia('(prefers-color-scheme: dark)').matches);
+    let dark = c.contains('dark') || (!c.contains('light') && matchMedia('(prefers-color-scheme: dark)').matches);
+    if (IS_GEMINI) {
+      // Gemini はテーマ用のクラス名が頼りにならないので、実際の背景色の明るさで判断する
+      const lum = (e) => {
+        const m = e && getComputedStyle(e).backgroundColor.match(/[\d.]+/g);
+        return m && !(m.length > 3 && +m[3] === 0) ? 0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2] : null;
+      };
+      const v = lum(document.body) ?? lum(document.documentElement);
+      if (v != null) dark = v < 128;
+    }
     host?.classList.toggle('dark', dark);
+    host?.classList.toggle('gemini', IS_GEMINI);
   }
 
   async function buildUI() {
@@ -1195,9 +1577,16 @@
     chipsEl = el('div', { className: 'chips' });
 
     const folderSel = el('select', { className: 'b' });
-    [['kind', L('folderKind')], ['turn', L('folderTurn')], ['none', L('folderNone')]].forEach(([v, label]) =>
+    [['kind', L('folderKind')], ['turn', L('folderTurn')], ['none', L('folderNone')], ['custom', L('folderCustom')]].forEach(([v, label]) =>
       folderSel.append(el('option', { value: v, textContent: label, selected: settings.folder === v })));
     const dedupeCb = el('input', { type: 'checkbox', checked: settings.dedupe });
+    const origCb = el('input', { type: 'checkbox', checked: settings.preferOriginal });
+    const fmtSel = el('select', { className: 'b' });
+    [['keep', L('fmtKeep')], ['jpeg', 'JPEG'], ['png', 'PNG'], ['webp', 'WebP']].forEach(([v, t]) => fmtSel.append(el('option', { value: v, textContent: t, selected: settings.format === v })));
+    const qIn = el('input', { className: 'tpl q2', type: 'number', min: 50, max: 100, value: settings.quality, title: L('optQuality') });
+    qIn.hidden = !['jpeg', 'webp'].includes(settings.format);
+    fmtSel.onchange = () => { settings.format = fmtSel.value; qIn.hidden = !['jpeg', 'webp'].includes(settings.format); saveSettings(); };
+    qIn.oninput = () => { settings.quality = Math.min(100, Math.max(50, Math.round(+qIn.value) || 92)); saveSettings(); };
     const hideFabCb = el('input', { type: 'checkbox', checked: settings.hideFab });
     const autoBox = el('span');
     KIND_ORDER.forEach((k) => {
@@ -1205,15 +1594,71 @@
       cb.onchange = () => { settings.autoSelect[k] = cb.checked; saveSettings(); };
       autoBox.append(el('label', { title: KINDS[k].desc }, cb, KINDS[k].label));
     });
+    // 名前のテンプレート
+    const tplIn = (value, ph) => el('input', { className: 'tpl', type: 'text', spellcheck: false, value, placeholder: ph });
+    const tplFolder = tplIn(settings.folderTpl, TPL_DEFAULT.folder);
+    const tplFile = tplIn(settings.nameTpl, TPL_DEFAULT.file);
+    const tplZip = tplIn(settings.zipTpl, TPL_DEFAULT.zip);
+    tplFolder.hidden = settings.folder !== 'custom';
+    const tplVarsEl = el('div', { className: 'vars' });
+    const tplWarn = el('div', { className: 'hint tplw' });
+    const tplPrev = el('div', { className: 'prev' });
+    const btnTplReset = el('button', { className: 'b', textContent: L('tplReset') });
+    let lastTpl = null, tplTimer = 0;
+    const unknownIn = (tpl, known) => [...new Set([...String(tpl).matchAll(/\{(\w+)(?::\d+)?\}/g)].map((m) => m[1]))].filter((n) => !known.includes(n));
+    refreshTplPreview = () => {
+      if (optEl?.classList.contains('hide') !== false) return; // 設定欄が開いているときだけ
+      const it = items.find((i) => selected.has(i.key)) || items[0];
+      const bad = [
+        ...unknownIn(settings.nameTpl, TPL_VARS), ...(settings.folder === 'custom' ? unknownIn(settings.folderTpl, TPL_VARS) : []),
+        ...unknownIn(settings.zipTpl, TPL_ZIP_VARS),
+      ];
+      tplWarn.textContent = bad.length ? L('tplUnknown', [...new Set(bad)].map((n) => `{${n}}`).join(' ')) : '';
+      tplPrev.textContent = `ZIP: ${zipName(selected.size || items.length, false)}\n${it ? `${L('tplSample')}: ${folderOf(it)}${fileBase(it)}.ext` : L('tplNoSample')}`;
+    };
+    const onTpl = () => {
+      settings.folderTpl = tplFolder.value; settings.nameTpl = tplFile.value; settings.zipTpl = tplZip.value;
+      saveSettings(); refreshTplPreview();
+      clearTimeout(tplTimer); tplTimer = setTimeout(() => render(), 250); // 画像カードに表示している保存名を更新
+    };
+    [tplFolder, tplFile, tplZip].forEach((t) => { t.oninput = onTpl; t.onfocus = () => { lastTpl = t; }; });
+    TPL_VARS.forEach((v) => {
+      const b = el('button', { className: 'var', type: 'button', textContent: `{${v}}`, title: L('tplVar_' + v) });
+      b.onmousedown = (e) => e.preventDefault(); // 入力欄のカーソル位置を保つ
+      b.onclick = () => {
+        let t = lastTpl || tplFile;
+        if (t === tplFolder && tplFolder.hidden) t = tplFile;
+        const a = t.selectionStart ?? t.value.length, z = t.selectionEnd ?? t.value.length;
+        t.setRangeText(`{${v}}`, a, z, 'end');
+        onTpl(); t.focus();
+      };
+      tplVarsEl.append(b);
+    });
+    btnTplReset.onclick = () => { tplFolder.value = TPL_DEFAULT.folder; tplFile.value = TPL_DEFAULT.file; tplZip.value = TPL_DEFAULT.zip; onTpl(); };
+
+    const preset = el('select', { title: L('preset') });
+    for (const [k,v] of Object.entries({preset:'',standard:TPL_DEFAULT.file,sourceName:'{original}',organized:'{site}_{turn:3}_{n}_{label}',assetName:'{label}_{width}x{height}_{hash}',simpleName:'{turn:3}_{n}'}))
+      preset.append(el('option', {value:v, textContent:L(k)}));
+    preset.onchange = () => { if (preset.value) { tplFile.value = preset.value; onTpl(); preset.selectedIndex = 0; } };
     const btnOptions = el('button', { className: 'b', textContent: L('allowExternal') });
+    const btnDiag = el('button', { className: 'b', textContent: L('diagCopy') });
+    const chkOut = el('div', { className: 'prev chk', hidden: true });
     const btnGear = el('button', { className: 'b ic', title: L('settings') }, icon('settings'));
     const opt = el('div', { className: 'optg hide' },
-        el('span', { textContent: L('optFolder') }), folderSel,
+        el('span', { textContent: L('optFolder') }), el('span', { className: 'col' }, folderSel, tplFolder),
+        el('span', { textContent: L('optFileName') }), el('span', {className:'col'}, preset, tplFile),
+        el('span', { textContent: L('optZipName') }), tplZip,
+        el('div', { className: 'tplx' }, tplVarsEl, el('div', { className: 'hint', textContent: L('tplHint') }), el('div', { className: 'hint', textContent: L('tplZipNote') }), tplWarn, tplPrev, el('div', {}, btnTplReset)),
         el('span', { textContent: L('optAutoSel') }), autoBox,
         el('span', { textContent: L('optDup') }), el('label', {}, dedupeCb, L('optDupLabel')),
+        ...(IS_GEMINI ? [el('span', { textContent: L('optOriginal') }), el('label', {}, origCb, L('optOriginalLabel'))] : []),
+        el('span', { textContent: L('optFormat') }), el('span', { className: 'col' }, el('span', { className: 'row2' }, fmtSel, qIn), el('div', { className: 'hint', textContent: L('fmtHint') })),
         el('span', { textContent: L('optButton') }), el('label', {}, hideFabCb, L('optHideFab')),
-        el('span', { textContent: L('optPerm') }), el('span', {}, btnOptions));
-    btnGear.onclick = () => { const on = opt.classList.toggle('hide'); btnGear.classList.toggle('act', !on); };
+        el('span', { textContent: L('optPerm') }), el('span', {}, btnOptions),
+        el('span', { textContent: L('optDiag') }), el('span', {}, btnDiag),
+        el('div', { className: 'tplx' }, chkOut));
+    optEl = opt;
+    btnGear.onclick = () => { const on = opt.classList.toggle('hide'); btnGear.classList.toggle('act', !on); refreshTplPreview(); };
 
     const head = el('header', {},
       el('div', { className: 'r1' }, el('span', { className: 'title', textContent: 'Image Picker' }), el('span', { className: 'sp' }), btnGear, btnClose),
@@ -1237,13 +1682,17 @@
     progEl.setAttribute('aria-valuemax', '100');
     const btnCopy = el('button', { className: 'b ic', title: L('copyIndex') }, icon('copy'));
     btnZip = el('button', { className: 'b pri' });
-    panelEl.append(head, listEl, warnBar, progEl, el('footer', {}, statusEl, btnCopy, btnZip));
+    const modeSel = el('select', { className: 'b mode', title: L('modeTitle') });
+    [['zip', L('modeZip')], ['files', L('modeFiles')]].forEach(([v, t]) => modeSel.append(el('option', { value: v, textContent: t, selected: settings.saveMode === v })));
+    modeSel.onchange = () => { settings.saveMode = modeSel.value; saveSettings(); updateZipLabel(); };
+    panelEl.append(head, listEl, warnBar, progEl, el('footer', {}, statusEl, btnCopy, modeSel, btnZip));
     lb = buildLightbox();
     shadow.append(fab, panelEl, lb.node);
     document.documentElement.append(host);
     fab.classList.toggle('hide', settings.hideFab);
     syncTheme();
-    new MutationObserver(syncTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(syncTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] });
+    if (document.body) new MutationObserver(syncTheme).observe(document.body, { attributes: true, attributeFilter: ['class', 'style'] });
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncTheme);
 
     fab.onclick = togglePanel;
@@ -1257,13 +1706,23 @@
     colSel.onchange = () => { settings.cols = +colSel.value; saveSettings(); listEl.style.setProperty('--cols', settings.cols); };
     let qt;
     q.oninput = () => { clearTimeout(qt); qt = setTimeout(() => { query = q.value.trim().toLowerCase(); render(); }, 150); };
-    folderSel.onchange = () => { settings.folder = folderSel.value; saveSettings(); };
+    folderSel.onchange = () => { settings.folder = folderSel.value; saveSettings(); tplFolder.hidden = folderSel.value !== 'custom'; refreshTplPreview(); render(); };
     dedupeCb.onchange = () => { settings.dedupe = dedupeCb.checked; saveSettings(); render(); };
+    origCb.onchange = () => { settings.preferOriginal = origCb.checked; saveSettings(); };
     hideFabCb.onchange = () => { settings.hideFab = hideFabCb.checked; saveSettings(); fab.classList.toggle('hide', settings.hideFab); };
     const openOptions = (origins) => { try { chrome.runtime.sendMessage({ type: 'open-options', origins }); } catch { /* テスト環境 */ } };
     btnOptions.onclick = () => openOptions();
+    btnDiag.onclick = async () => {
+      chkOut.hidden = false;
+      chkOut.textContent = L('checking');
+      let text = '';
+      try { text = `${diagInfo()}\n${await selfCheck()}`; } catch (e) { text = String(e); }
+      chkOut.textContent = text;
+      try { await navigator.clipboard.writeText(text); status(L('diagDone')); } catch { /* コピーできなくても画面には出る */ }
+      flash(btnDiag);
+    };
     btnGrant.onclick = () => openOptions(permOrigins);
-    btnRetry.onclick = () => { if (!running && failed.size) runZip(new Set(failed)); };
+    btnRetry.onclick = () => { if (!running) runZip(new Set([...failed, ...fallbackKeys])); };
     btnCopy.onclick = async () => {
       const rows = selectedRows();
       if (!rows.length) return;
@@ -1282,10 +1741,91 @@
     watchNavigation();
     setInterval(() => {
       if (!panelEl.classList.contains('open') || running) return;
+      if (IS_GEMINI) syncTheme();
       if (refreshTurns() || [...presentIds()].join() !== lastPresent) render();
     }, 1500);
     updateButtons();
     render();
+  }
+
+  // Gemini の画面構造は予告なく変わるので、読み取れなかったときに状況を共有できるよう、構造だけをまとめる
+  // （会話の文章・画像のURL全体・会話IDは含めない）
+  function diagInfo() {
+    const count = (q) => document.querySelectorAll(q).length;
+    const brief = (u) => {
+      if (/^(blob|data):/.test(u)) return u.slice(0, u.indexOf(':') + 1) + '…';
+      try {
+        const x = new URL(u, location.href);
+        const seg = x.pathname.split('/').filter(Boolean)[0] || '';
+        return `${x.host}/${seg}/…${x.pathname.match(/=[^=/]*$/)?.[0] || ''}${x.search ? '?…' : ''}`;
+      } catch { return '?'; }
+    };
+    const chain = (e) => {
+      const a = [];
+      for (let p = e, d = 0; p && p !== document.body && d < 7; p = p.parentElement, d++) a.push(p.tagName.toLowerCase() + (p.classList[0] ? '.' + p.classList[0] : ''));
+      return a.join(' < ');
+    };
+    const sc = findScroller();
+    const out = [
+      `Image Picker ${globalThis.chrome?.runtime?.getManifest?.().version || ''} / ${SITE} / ${location.pathname.replace(/[\w-]{8,}/g, '<id>')}`,
+      `selectors: turn(${SEL.turn})=${count(SEL.turn)} user(${SEL.userUnit})=${count(SEL.userUnit)} model-response=${count('model-response')} infinite-scroller=${count('infinite-scroller')} generated-image=${count('generated-image')} single-image=${count('single-image')}`,
+      `turns: ${rawTurns().length} / listed ${turnOrder.length} / convId ${convId() ? 'yes' : 'no'}`,
+      `scroller: ${sc?.tagName?.toLowerCase()}.${sc?.classList?.[0] || ''} scrollTop=${Math.round(sc?.scrollTop || 0)} scrollHeight=${sc?.scrollHeight}`,
+      `theme: dark=${host?.classList.contains('dark')}`,
+      `hook: ${document.documentElement.dataset.cipHook ? 'active' : 'missing'} / blob images ${document.querySelectorAll('img[src^="blob:"]').length}, with original id ${document.querySelectorAll('img[data-cip-id]').length} / preferOriginal=${settings.preferOriginal}`,
+    ];
+    rawTurns().slice(0, 8).forEach((e, i) => {
+      const id = domTurnId(e);
+      const found = scanTurn(e, id);
+      out.push(`#${i + 1} key=${e.id ? 'id-attr' : 'generated'} label=${domLabel(e).length}字 imgs(all)=${e.querySelectorAll('img').length} found=${found.length}`);
+      found.slice(0, 6).forEach((it) => out.push(`   ${it.kind} ${brief(it.src)}${it.full ? ' → ' + brief(it.full) : ''}`));
+      if (!found.length) [...e.querySelectorAll('img')].slice(0, 4).forEach((im) => out.push(`   (skipped) ${brief(im.currentSrc || im.src)} ${Math.round(im.getBoundingClientRect().width)}px ${chain(im)}`));
+      else [...e.querySelectorAll('img')].slice(0, 2).forEach((im) => out.push(`   path: ${chain(im)}`));
+    });
+    return out.join('\n');
+  }
+
+  // 動作チェック。どこまで読み取れているかを一覧にする（失敗した場所が分かる）。画像のURLや会話の文章は含めない
+  async function selfCheck() {
+    const lines = [];
+    const add = (ok, label, detail = '') => lines.push(`${ok === null ? '・' : ok ? '✓' : '✗'} ${label}${detail ? ': ' + detail : ''}`);
+    const els = rawTurns();
+    add(els.length > 0, 'turns found', String(els.length));
+    add(els.length ? domLabel(els[0]).length > 0 : null, 'question text read (first turn)', els.length ? `${domLabel(els[0]).length} chars` : '');
+    const sc = findScroller();
+    add(!!sc && sc.scrollHeight > sc.clientHeight, 'scroller', sc ? `${sc.tagName.toLowerCase()} scrollHeight=${sc.scrollHeight} clientHeight=${sc.clientHeight}` : 'none');
+    let total = 0;
+    const kinds = {};
+    els.slice(0, 30).forEach((e) => scanTurn(e, domTurnId(e)).forEach((it) => { total++; kinds[it.kind] = (kinds[it.kind] || 0) + 1; }));
+    add(total > 0 ? true : null, 'images found (first 30 turns)', `${total} ${JSON.stringify(kinds)}`);
+    for (const t of ['image/jpeg', 'image/webp', 'image/png']) {
+      try {
+        const c = document.createElement('canvas');
+        c.width = c.height = 2;
+        const b = await new Promise((res) => c.toBlob(res, t, 0.9));
+        add(!!b && b.type === t, `can encode ${t}`);
+      } catch (e) { add(false, `can encode ${t}`, e.message); }
+    }
+    if (IS_GEMINI) {
+      const hook = !!document.documentElement.dataset.cipHook;
+      add(hook, 'page hook active', hook ? '' : 'reload the Gemini tab');
+      const blobs = [...document.querySelectorAll('generated-image img')].filter((i) => (i.currentSrc || i.src).startsWith('blob:'));
+      const withId = blobs.filter((i) => i.dataset.cipId);
+      add(blobs.length ? withId.length === blobs.length : null, 'generated images with original id', `${withId.length}/${blobs.length}`);
+      if (withId.length) {
+        const trace = [];
+        try {
+          const r = await checked(await fetchOriginal({ src: withId[0].currentSrc || withId[0].src }, trace));
+          add(true, 'original fetch (1st image)', `${r.type} ${r.w}x${r.h} ${r.bytes.length} bytes`);
+        } catch (e) { add(false, 'original fetch (1st image)', e.message); }
+        trace.forEach((t) => lines.push(`    ${t}`));
+      }
+    } else {
+      let okc = false;
+      try { okc = await syncConversation(); } catch { /* ✗ と表示 */ }
+      add(okc, 'conversation data (API)');
+    }
+    return lines.join('\n');
   }
 
   function flash(btn) { btn.classList.add('act'); setTimeout(() => btn.classList.remove('act'), 900); }
@@ -1293,6 +1833,7 @@
   async function togglePanel() {
     const open = panelEl.classList.toggle('open');
     if (!open) return;
+    syncTheme();
     refreshTurns();
     render();
     if (convId() && (conv.id !== convId() || Date.now() - conv.lastSync > 15000)) {
@@ -1321,6 +1862,8 @@
   }
 
   function cancelOps() {
+    if (running === 'zip') status(L('stopped'));
+    downloadController?.abort();
     opToken++;
     queue.forEach((id) => { const t = turns.get(id); if (t && t.state === 'queued') t.state = 'none'; });
     queue = [];
@@ -1379,7 +1922,7 @@
     turns.forEach((t) => { if (t.state !== 'done') t.state = 'loading'; });
     render();
     const isCancelled = () => token !== opToken;
-    const per = await collectAll(isCancelled, (n, r) => { progress(r); status(L('nImages', n)); });
+    const per = await collectAll(isCancelled, (n, r) => { progress(r); status(L('nImages', n)); }, (n) => status(L('loadingHistory', n)));
     if (isCancelled() || !per) return;
     const many = per.size > 3;
     per.forEach((list, id) => { applyTurnItems(id, list, true); if (!many && list.length) expanded.add(id); });
@@ -1392,11 +1935,11 @@
 
   async function runZip(keys = null) {
     const token = ++opToken;
+    downloadController = new AbortController();
     running = 'zip';
     updateButtons();
     try { await downloadZip(() => token !== opToken, keys); } catch (e) { status('⚠ ' + e.message); }
-    progress(null);
-    if (token === opToken) { running = null; updateButtons(); }
+    if (token === opToken) { progress(null); running = null; downloadController = null; updateButtons(); }
   }
 
   let navPath = location.pathname;
@@ -1407,10 +1950,10 @@
     cancelOps();
     items = [];
     turns.clear(); turnOrder = []; reindexTurns(); elCache.clear(); alias.clear();
-    document.querySelectorAll(SEL.turn).forEach((e) => staleEls.set(e, staleSig(e)));
+    rawTurns().forEach((e) => staleEls.set(e, staleSig(e)));
     conv.id = null; conv.ok = false; conv.lastSync = 0;
     selected.clear(); expanded.clear(); collapsedSec.clear();
-    failed.clear(); warnBar.classList.remove('show');
+    failed.clear(); fallbackKeys.clear(); lastErrors.clear(); warnBar.classList.remove('show');
     lb.close();
     render();
     const path = navPath;
@@ -1444,7 +1987,7 @@
     }
     e.scrollIntoView({ block: 'start', behavior: 'smooth' });
     const prev = e.style.outline, prevOff = e.style.outlineOffset;
-    e.style.outline = '3px solid #10a37f';
+    e.style.outline = `3px solid ${ACC}`;
     e.style.outlineOffset = '4px';
     setTimeout(() => { e.style.outline = prev; e.style.outlineOffset = prevOff; }, 1600);
   }
@@ -1700,8 +2243,11 @@
   const updateZipLabel = () => {
     if (!btnZip || running === 'zip') return;
     const n = selected.size;
-    btnZip.replaceChildren(icon('download'), `ZIP${n ? ` (${n})` : ''}`);
-    btnZip.title = L('zipTitle');
+    seqMap = new Map(items.filter((i) => selected.has(i.key)).map((i, k) => [i.key, k + 1]));
+    refreshTplPreview();
+    const asFiles = settings.saveMode === 'files';
+    btnZip.replaceChildren(icon('download'), `${asFiles ? L('modeFilesShort') : 'ZIP'}${n ? ` (${n})` : ''}`);
+    btnZip.title = L(asFiles ? 'filesTitle' : 'zipTitle');
     if (!running) btnZip.disabled = !n;
   };
   const updateCount = () => {
@@ -1713,61 +2259,108 @@
     if (chipsEl) renderChips();
   };
   // 保存対象 = 選択したすべて（検索や種類の絞り込みで隠れていても含める）
-  const selectedRows = () => items.filter((i) => selected.has(i.key)).map((it) => ({ it, file: fileBase(it) }));
+  const selectedRows = () => {
+    const list = items.filter((i) => selected.has(i.key));
+    seqMap = new Map(list.map((i, k) => [i.key, k + 1]));
+    return list.map((it) => ({ it, file: fileBase(it) }));
+  };
 
   // keys を渡すと、その画像だけ（失敗分の再試行など）を保存する
+  // ZIPにせず、画像を1枚ずつ保存する。名前の「/」（フォルダ）は「_」に置き換える。短い間隔をあけて順に保存する
+  async function saveFiles(list, isCancelled) {
+    for (const [i, f] of list.entries()) {
+      if (isCancelled()) return i;
+      const url = URL.createObjectURL(new Blob([f.bytes], { type: f.type || 'application/octet-stream' }));
+      const a = el('a', { href: url, download: f.name });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      status(`${i + 1}/${list.length}`);
+      await sleep(250);
+    }
+    return list.length;
+  }
+
   async function downloadZip(isCancelled, keys = null) {
-    const rows = keys ? items.filter((i) => keys.has(i.key)).map((it) => ({ it, file: fileBase(it) })) : selectedRows();
+    let rows;
+    if (keys) {
+      const list = items.filter((i) => keys.has(i.key));
+      seqMap = new Map(list.map((i, k) => [i.key, k + 1]));
+      rows = list.map((it) => ({ it, file: fileBase(it) }));
+    } else rows = selectedRows();
     if (!rows.length) return;
+    if (settings.saveMode !== 'files' && rows.length >= 65534) throw new Error(L('zipLimit'));
     const results = await fetchAll(rows, 4, (d, t) => {
       progress(d / t);
       status(`${d}/${t}`);
       btnZip.textContent = L('stop');
-    }, isCancelled);
+    }, isCancelled, downloadController?.signal, !!keys);
     if (isCancelled()) return;
 
+    const asFiles = settings.saveMode === 'files';
     const files = [];
     const used = new Set();
     const byContent = new Map();
     const out = [];
     const permOrigins = new Set();
+    let origN = 0;
     for (const [n, { it, file }] of rows.entries()) {
+      if (isCancelled()) return;
       const r = results[n];
+      results[n] = null;
+      lastErrors.delete(it.key);
+      if (!r?.ok && fallbackKeys.has(it.key)) { lastErrors.set(it.key, r?.error); continue; }
+      fallbackKeys.delete(it.key);
       if (!r?.ok) {
         failed.add(it.key);
+        lastErrors.set(it.key, r?.error || L('invalidImage'));
         if (r?.needPermission) try { permOrigins.add(new URL(it.full || it.src).origin); } catch { /* 無視 */ }
-        console.warn('[Image Picker for ChatGPT] failed:', file, r?.error);
+        console.warn('[Image Picker] failed:', file, r?.error);
         continue;
       }
       failed.delete(it.key);
+      if (r.reason) { fallbackKeys.add(it.key); lastErrors.set(it.key, r.reason); }
       const sig = await sha256(r.bytes);
+      if (isCancelled()) return;
       if (byContent.has(sig)) { out.push({ it, file: null, dupOf: byContent.get(sig) }); continue; }
       const ext = sniffExt(r.bytes, r.type);
-      const base = folderOf(it) + file;
+      const original = (r.original || it.fname || '').split(/[\\/]/).pop().replace(/\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i,'');
+      it.output = { original, w:r.w, h:r.h, ext, hash:sig.slice(0,8) };
+      const finalFile = fileBase(it);
+      const base = asFiles ? (folderOf(it) + finalFile).replace(/\//g, '_') : folderOf(it) + finalFile;
       let name = `${base}.${ext}`;
-      for (let k = 2; used.has(name); k++) name = `${base}_${k}.${ext}`;
-      used.add(name);
+      for (let k = 2; used.has(name.toLowerCase()); k++) name = `${base}_${k}.${ext}`;
+      used.add(name.toLowerCase());
       byContent.set(sig, name);
-      files.push({ name, bytes: r.bytes });
+      files.push({ name, bytes: r.bytes, type: r.type });
       out.push({ it, file: name, w: r.w, h: r.h });
+      if (r.orig) origN++;
     }
     showFailures([...permOrigins]);
-    if (files.length) {
+    if (files.length && asFiles) {
+      const sent = await saveFiles(files, isCancelled);
+      if (isCancelled()) return;
+      files.length = sent;
+    }
+    else if (files.length) {
       files.push({ name: '_index.md', bytes: new TextEncoder().encode(buildIndex(out, convTitle())) });
-      const d = new Date(), z = (x) => String(x).padStart(2, '0');
-      const stamp = `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`;
-      // ZIP名は英数字のみ（日本語のdownload名はChromeの環境によって "download" に化けるため）。会話タイトルは _index.md に記録
-      const cid = convId().slice(0, 8);
+      // 既定のZIP名は英数字のみ（日本語のdownload名はChromeの環境によって "download" に化けることがあるため）。会話タイトルは _index.md に記録
       const url = URL.createObjectURL(makeZip(files));
-      const a = el('a', { href: url, download: `chatgpt_images_${stamp}${cid ? '_' + cid : ''}${keys ? '_retry' : ''}.zip` });
+      const a = el('a', { href: url, download: zipName(files.length - 1, !!keys) });
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30000);
     }
+    const savedN = asFiles ? files.length : Math.max(0, files.length - 1);
     const dups = out.filter((r) => r.dupOf).length;
-    status(L('saved', Math.max(0, files.length - 1)) + (dups ? L('savedDup', dups) : ''));
+    let note = '';
+    if (IS_GEMINI && settings.preferOriginal && out.some(x => x.file && x.it.kind === 'gen')) {
+      note = ` / ${L('origCount', origN, out.filter(x => x.file && x.it.kind === 'gen').length)}`;
+      if (fallbackKeys.size && !document.documentElement.dataset.cipHook) note += ` / ${L('needReload')}`;
+    }
+    status(L(asFiles ? 'requested' : 'saved', savedN) + (dups ? L('savedDup', dups) : '') + note);
+    updateZipLabel();
     render();
   }
 
-  if (window.__cipTest) window.__cip = { scanTurn, refreshTurns, buildIndex, fileBase, makeZip, classify, mergeOrdered };
+  if (window.__cipTest) window.__cip = { scanTurn, refreshTurns, buildIndex, fileBase, makeZip, classify, mergeOrdered, rawTurns, geminiFull, zipName, folderOf, expandTpl, renderPath, TPL_DEFAULT, settings: () => settings, setSettings: (v) => Object.assign(settings, v), convId, srcKey, domLabel, diagInfo, domTurnId, fetchBytes, fetchAll, fetchOriginal, fetchChain, originalUrl, convertImage, saveFiles, downloadZip, selfCheck, collectAll, loadAllHistory, findScroller, turns: () => turns, order: () => turnOrder, items: () => items, setItems: (l) => { items = l; }, selected: () => selected };
   if (!window.__cipNoUI) buildUI();
 })();

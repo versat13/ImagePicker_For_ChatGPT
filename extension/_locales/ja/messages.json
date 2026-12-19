@@ -1,12 +1,12 @@
 {
   "extName": {
-    "message": "Image Picker for ChatGPT"
+    "message": "Image Picker for ChatGPT & Gemini"
   },
   "extDesc": {
-    "message": "ChatGPTの会話の画像（生成画像・Web画像・リンクのサムネイル・添付画像）をターンごとに選んでZIPで一括保存。非公式ツールです。"
+    "message": "ChatGPT・Geminiの会話の画像（生成画像・Web画像・リンクのサムネイル・添付画像）をターンごとに選んでZIPで一括保存。非公式ツールです。"
   },
   "actionTitle": {
-    "message": "Image Picker for ChatGPT（Alt+Shift+I）"
+    "message": "Image Picker for ChatGPT & Gemini（Alt+Shift+I）"
   },
   "cmdToggle": {
     "message": "画像パネルを開閉"
@@ -39,7 +39,7 @@
     "message": "添付"
   },
   "kindDesc_gen": {
-    "message": "ChatGPTが作った画像（画像生成・グラフ出力）"
+    "message": "AIが作った画像（ChatGPT・Geminiの画像生成、グラフ出力）"
   },
   "kindDesc_web": {
     "message": "画像検索・リサーチで表示された写真や図"
@@ -300,13 +300,13 @@
     "message": "これらのサイトを許可する"
   },
   "optPageTitle": {
-    "message": "Image Picker for ChatGPT の設定"
+    "message": "Image Picker for ChatGPT & Gemini の設定"
   },
   "optIntro": {
-    "message": "ChatGPTの会話に表示された画像を、ターンごとに選んでZIPで保存する拡張機能です。"
+    "message": "ChatGPT・Geminiの会話に表示された画像を、ターンごとに選んでZIPで保存する拡張機能です。"
   },
   "optUnofficial": {
-    "message": "OpenAIとは関係のない非公式ツールです。"
+    "message": "OpenAI・Googleとは関係のない非公式ツールです。"
   },
   "optExtHead": {
     "message": "外部サイトの画像の取得"
@@ -324,7 +324,7 @@
     "message": "許可済み"
   },
   "optNotGranted": {
-    "message": "未許可（ChatGPT関連のサイトの画像だけ取得します）"
+    "message": "未許可（ChatGPT・Gemini関連のサイトの画像だけ取得します）"
   },
   "optGrant": {
     "message": "許可する"
@@ -333,7 +333,7 @@
     "message": "許可を取り消す"
   },
   "optGrantedMsg": {
-    "message": "許可しました。ChatGPTのタブに戻って、もう一度ZIPを保存してください。"
+    "message": "許可しました。ChatGPT／Geminiのタブに戻って、もう一度ZIPを保存してください。"
   },
   "optDeniedMsg": {
     "message": "許可されませんでした。"
@@ -351,6 +351,195 @@
     "message": "使い方"
   },
   "optUsageP": {
-    "message": "ChatGPTの会話を開き、右下の「画像DL」ボタン、ツールバーのアイコン、または Alt+Shift+I でパネルを開きます。ターンをクリックするとそのターンの画像を、「全ターン」で会話全体の画像を取得します。"
+    "message": "ChatGPTまたはGeminiの会話を開き、右下の「画像DL」ボタン、ツールバーのアイコン、または Alt+Shift+I でパネルを開きます。ターンをクリックするとそのターンの画像を、「全ターン」で会話全体の画像を取得します。Geminiでは、「全ターン」を押すと会話の最初まで自動でさかのぼって読み込みます。"
+  },
+  "loadingHistory": {
+    "message": "過去のやり取りを読み込み中… {0}ターン"
+  },
+  "optDiag": {
+    "message": "診断"
+  },
+  "diagCopy": {
+    "message": "動作チェック（結果をコピー）"
+  },
+  "diagDone": {
+    "message": "チェック結果をコピーしました（会話の文章・画像のURLは含みません）"
+  },
+  "folderCustom": {
+    "message": "カスタム…"
+  },
+  "optFileName": {
+    "message": "ファイル名"
+  },
+  "optZipName": {
+    "message": "ZIP名"
+  },
+  "tplHint": {
+    "message": "{変数} を組み合わせて名前を作ります（拡張子は自動）。{n:3} は桁数、{label:20} は最大文字数の指定。/ でフォルダ分けもできます。空になる変数は、その直後の区切り（_ - . 空白）ごと省かれます。"
+  },
+  "tplZipNote": {
+    "message": "ZIP名に日本語を入れると、環境によって名前が「download」になることがあります。"
+  },
+  "tplReset": {
+    "message": "既定値に戻す"
+  },
+  "tplSample": {
+    "message": "例"
+  },
+  "tplNoSample": {
+    "message": "画像を取得すると、ファイル名の例が表示されます。"
+  },
+  "tplUnknown": {
+    "message": "使えない変数: {0}"
+  },
+  "tplVar_turn": {
+    "message": "ターン番号"
+  },
+  "tplVar_n": {
+    "message": "ターン内の連番（既定は2桁）"
+  },
+  "tplVar_seq": {
+    "message": "保存する画像全体の連番（選択順・既定は3桁）"
+  },
+  "tplVar_label": {
+    "message": "名前向きの説明（見出しありは画像の説明、なしは質問の冒頭）"
+  },
+  "tplVar_code": {
+    "message": "見出しから取った記号（例: E1-a01）"
+  },
+  "tplVar_section": {
+    "message": "見出し（見出しのない画像は「(生成画像)」など）"
+  },
+  "tplVar_question": {
+    "message": "そのターンの質問の冒頭"
+  },
+  "tplVar_alt": {
+    "message": "画像の説明文（代替テキスト）"
+  },
+  "tplVar_kind": {
+    "message": "種類（gen / web / link / upload）"
+  },
+  "tplVar_kindfolder": {
+    "message": "種類ごとのフォルダ名（生成・Web画像など）"
+  },
+  "tplVar_title": {
+    "message": "会話のタイトル"
+  },
+  "tplVar_conv": {
+    "message": "会話IDの先頭8桁"
+  },
+  "tplVar_date": {
+    "message": "保存した日（yyyymmdd）"
+  },
+  "tplVar_time": {
+    "message": "保存した時刻（hhmm）"
+  },
+  "tplVar_site": {
+    "message": "chatgpt または gemini"
+  },
+  "tplVar_count": {
+    "message": "ZIPに入れた画像の枚数（ZIP名のみ）"
+  },
+  "optOriginal": {
+    "message": "元画像"
+  },
+  "optOriginalLabel": {
+    "message": "できるだけ元の画像（JPEGなど）で保存する"
+  },
+  "origCount": {
+    "message": "ダウンロード用経路 {0}/{1}枚"
+  },
+  "needReload": {
+    "message": "Geminiのページを再読み込みすると、元画像を取得できる場合があります"
+  },
+  "optFormat": {
+    "message": "保存形式"
+  },
+  "fmtKeep": {
+    "message": "そのまま"
+  },
+  "optQuality": {
+    "message": "画質（50〜100）"
+  },
+  "fmtHint": {
+    "message": "「そのまま」は取得した形式のまま保存します。変換しても画質が上がるわけではありません（webp→JPEGは再圧縮、PNGは容量が大きくなります）。アニメーションGIFは変換しません。"
+  },
+  "modeZip": {
+    "message": "ZIP"
+  },
+  "modeFiles": {
+    "message": "画像のまま個別"
+  },
+  "modeFilesShort": {
+    "message": "画像"
+  },
+  "modeTitle": {
+    "message": "保存の方法：ZIPにまとめる／画像を1枚ずつ保存する（初回は「複数ファイルのダウンロード」の許可を求められることがあります。フォルダ分けは名前に含まれます）"
+  },
+  "filesTitle": {
+    "message": "選択した画像を、ZIPにせず1枚ずつ保存"
+  },
+  "checking": {
+    "message": "チェック中…"
+  },
+  "invalidImage": {
+    "message": "画像データを確認できません"
+  },
+  "smaller": {
+    "message": "プレビューより低解像度です"
+  },
+  "convertError": {
+    "message": "形式変換に失敗しました"
+  },
+  "zipLimit": {
+    "message": "ZIPの上限を超えました。選択枚数を減らしてください"
+  },
+  "fallback": {
+    "message": "代替画像 {0}枚（再試行で元画像を取得）"
+  },
+  "requested": {
+    "message": "保存を要求した画像 {0}枚"
+  },
+  "stopped": {
+    "message": "保存処理を停止しました"
+  },
+  "preset": {
+    "message": "命名プリセットを選択"
+  },
+  "standard": {
+    "message": "従来の形式"
+  },
+  "sourceName": {
+    "message": "元ファイル名優先"
+  },
+  "organized": {
+    "message": "サイト・ターン順"
+  },
+  "assetName": {
+    "message": "素材管理（寸法・ハッシュ）"
+  },
+  "simpleName": {
+    "message": "ターン・連番"
+  },
+  "tplVar_original": {
+    "message": "配信元の名前（取得できない場合はラベル）"
+  },
+  "tplVar_id": {
+    "message": "画像ID（明示された場合のみ）"
+  },
+  "tplVar_created": {
+    "message": "画像の生成日時（明示された場合のみ）"
+  },
+  "tplVar_width": {
+    "message": "保存時の幅"
+  },
+  "tplVar_height": {
+    "message": "保存時の高さ"
+  },
+  "tplVar_format": {
+    "message": "保存形式"
+  },
+  "tplVar_hash": {
+    "message": "保存データのSHA-256先頭8桁"
   }
 }

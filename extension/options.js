@@ -16,35 +16,14 @@ async function refresh() {
 $('grant').onclick = async () => {
   const ok = await chrome.permissions.request(EXTERNAL);
   $('msg').textContent = L(ok ? 'optGrantedMsg' : 'optDeniedMsg');
-  // パネルから「サイトを許可…」で開いた場合は、取得できなかったサイトだけを許可できる
-const sites = (new URLSearchParams(location.search).get('origins') || '').split(',').filter((o) => /^https:\/\/[^/]+$/.test(o));
-if (sites.length) {
-  $('sites').hidden = false;
-  sites.forEach((o) => $('siteList').append(Object.assign(document.createElement('li'), { textContent: new URL(o).hostname })));
-  $('grantSites').onclick = async () => {
-    const ok = await chrome.permissions.request({ origins: sites.map((o) => `${o}/*`) });
-    $('msgSites').textContent = L(ok ? 'optGrantedMsg' : 'optDeniedMsg');
-    if (ok) $('grantSites').disabled = true;
-  };
-}
-refresh();
+  refresh();
 };
 $('revoke').onclick = async () => {
   await chrome.permissions.remove(EXTERNAL);
   $('msg').textContent = L('optRevokedMsg');
-  // パネルから「サイトを許可…」で開いた場合は、取得できなかったサイトだけを許可できる
-const sites = (new URLSearchParams(location.search).get('origins') || '').split(',').filter((o) => /^https:\/\/[^/]+$/.test(o));
-if (sites.length) {
-  $('sites').hidden = false;
-  sites.forEach((o) => $('siteList').append(Object.assign(document.createElement('li'), { textContent: new URL(o).hostname })));
-  $('grantSites').onclick = async () => {
-    const ok = await chrome.permissions.request({ origins: sites.map((o) => `${o}/*`) });
-    $('msgSites').textContent = L(ok ? 'optGrantedMsg' : 'optDeniedMsg');
-    if (ok) $('grantSites').disabled = true;
-  };
-}
-refresh();
+  refresh();
 };
+
 // パネルから「サイトを許可…」で開いた場合は、取得できなかったサイトだけを許可できる
 const sites = (new URLSearchParams(location.search).get('origins') || '').split(',').filter((o) => /^https:\/\/[^/]+$/.test(o));
 if (sites.length) {

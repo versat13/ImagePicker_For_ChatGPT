@@ -1,12 +1,12 @@
 {
   "extName": {
-    "message": "Image Picker for ChatGPT"
+    "message": "Image Picker for ChatGPT & Gemini"
   },
   "extDesc": {
-    "message": "Pick images from ChatGPT conversations (generated, web images, link thumbnails, attachments) by turn and save as ZIP. Unofficial."
+    "message": "Pick images from ChatGPT and Gemini chats by turn (generated, web, link thumbnails, attachments) and save as ZIP. Unofficial."
   },
   "actionTitle": {
-    "message": "Image Picker for ChatGPT (Alt+Shift+I)"
+    "message": "Image Picker for ChatGPT & Gemini (Alt+Shift+I)"
   },
   "cmdToggle": {
     "message": "Open/close the image panel"
@@ -39,7 +39,7 @@
     "message": "Attached"
   },
   "kindDesc_gen": {
-    "message": "Images ChatGPT made (image generation, charts)"
+    "message": "Images the AI made (ChatGPT / Gemini image generation, charts)"
   },
   "kindDesc_web": {
     "message": "Photos and figures shown by image search or research"
@@ -300,13 +300,13 @@
     "message": "Allow these sites"
   },
   "optPageTitle": {
-    "message": "Image Picker for ChatGPT settings"
+    "message": "Image Picker for ChatGPT & Gemini settings"
   },
   "optIntro": {
-    "message": "Select images shown in ChatGPT conversations turn by turn and save them as a ZIP."
+    "message": "Select images shown in ChatGPT and Gemini conversations turn by turn and save them as a ZIP."
   },
   "optUnofficial": {
-    "message": "Unofficial tool, not affiliated with OpenAI."
+    "message": "Unofficial tool, not affiliated with OpenAI or Google."
   },
   "optExtHead": {
     "message": "Images from other sites"
@@ -324,7 +324,7 @@
     "message": "Allowed"
   },
   "optNotGranted": {
-    "message": "Not allowed (only images from ChatGPT sites are fetched)"
+    "message": "Not allowed (only images from ChatGPT and Gemini sites are fetched)"
   },
   "optGrant": {
     "message": "Allow"
@@ -333,7 +333,7 @@
     "message": "Revoke"
   },
   "optGrantedMsg": {
-    "message": "Allowed. Go back to the ChatGPT tab and save the ZIP again."
+    "message": "Allowed. Go back to the ChatGPT / Gemini tab and save the ZIP again."
   },
   "optDeniedMsg": {
     "message": "Permission was not granted."
@@ -351,6 +351,195 @@
     "message": "How to use"
   },
   "optUsageP": {
-    "message": "Open a ChatGPT conversation and open the panel with the \"Image DL\" button at the bottom right, the toolbar icon, or Alt+Shift+I. Click a turn to get its images, or use \"All turns\" to get images from the whole conversation."
+    "message": "Open a ChatGPT or Gemini conversation and open the panel with the \"Image DL\" button at the bottom right, the toolbar icon, or Alt+Shift+I. Click a turn to get its images, or use \"All turns\" to get images from the whole conversation. On Gemini, \"All turns\" first scrolls back to the start of the conversation to load it."
+  },
+  "loadingHistory": {
+    "message": "Loading earlier messages… {0} turns"
+  },
+  "optDiag": {
+    "message": "Diagnostics"
+  },
+  "diagCopy": {
+    "message": "Run check (copy result)"
+  },
+  "diagDone": {
+    "message": "Check result copied (no conversation text or image URLs)"
+  },
+  "folderCustom": {
+    "message": "Custom…"
+  },
+  "optFileName": {
+    "message": "File name"
+  },
+  "optZipName": {
+    "message": "ZIP name"
+  },
+  "tplHint": {
+    "message": "Build names by combining {variables} (the extension is added automatically). {n:3} sets the number of digits and {label:20} the maximum length. Use / for subfolders. A variable that is empty is dropped together with the separator (_ - . space) right after it."
+  },
+  "tplZipNote": {
+    "message": "Non-ASCII characters in the ZIP name may turn into \"download\" in some environments."
+  },
+  "tplReset": {
+    "message": "Reset to defaults"
+  },
+  "tplSample": {
+    "message": "e.g."
+  },
+  "tplNoSample": {
+    "message": "A sample file name appears once images are loaded."
+  },
+  "tplUnknown": {
+    "message": "Unknown variable: {0}"
+  },
+  "tplVar_turn": {
+    "message": "Turn number"
+  },
+  "tplVar_n": {
+    "message": "Number within the turn (2 digits by default)"
+  },
+  "tplVar_seq": {
+    "message": "Number across all saved images (selection order, 3 digits by default)"
+  },
+  "tplVar_label": {
+    "message": "Descriptive part (image description if there is a heading, otherwise the start of the question)"
+  },
+  "tplVar_code": {
+    "message": "Code taken from the heading (e.g. E1-a01)"
+  },
+  "tplVar_section": {
+    "message": "Heading (e.g. \"(generated images)\" if none)"
+  },
+  "tplVar_question": {
+    "message": "Start of the question for that turn"
+  },
+  "tplVar_alt": {
+    "message": "Image description (alt text)"
+  },
+  "tplVar_kind": {
+    "message": "Type (gen / web / link / upload)"
+  },
+  "tplVar_kindfolder": {
+    "message": "Folder name for the type (Generated, Web…)"
+  },
+  "tplVar_title": {
+    "message": "Conversation title"
+  },
+  "tplVar_conv": {
+    "message": "First 8 characters of the conversation ID"
+  },
+  "tplVar_date": {
+    "message": "Date saved (yyyymmdd)"
+  },
+  "tplVar_time": {
+    "message": "Time saved (hhmm)"
+  },
+  "tplVar_site": {
+    "message": "chatgpt or gemini"
+  },
+  "tplVar_count": {
+    "message": "Number of images in the ZIP (ZIP name only)"
+  },
+  "optOriginal": {
+    "message": "Originals"
+  },
+  "optOriginalLabel": {
+    "message": "Save original images (e.g. JPEG) when possible"
+  },
+  "origCount": {
+    "message": "Download route {0}/{1}"
+  },
+  "needReload": {
+    "message": "Reload the Gemini page to be able to get original images"
+  },
+  "optFormat": {
+    "message": "Format"
+  },
+  "fmtKeep": {
+    "message": "As is"
+  },
+  "optQuality": {
+    "message": "Quality (50-100)"
+  },
+  "fmtHint": {
+    "message": "\"As is\" keeps the format that was fetched. Converting does not improve quality (webp to JPEG re-compresses; PNG makes files larger). Animated GIFs are not converted."
+  },
+  "modeZip": {
+    "message": "ZIP"
+  },
+  "modeFiles": {
+    "message": "Images, one by one"
+  },
+  "modeFilesShort": {
+    "message": "Images"
+  },
+  "modeTitle": {
+    "message": "How to save: bundle in a ZIP, or save images one by one (Chrome may ask once to allow multiple downloads; folders become part of the name)"
+  },
+  "filesTitle": {
+    "message": "Save the selected images one by one, without a ZIP"
+  },
+  "checking": {
+    "message": "Checking…"
+  },
+  "invalidImage": {
+    "message": "Invalid or unreadable image"
+  },
+  "smaller": {
+    "message": "Smaller than preview"
+  },
+  "convertError": {
+    "message": "Conversion failed"
+  },
+  "zipLimit": {
+    "message": "ZIP limit exceeded. Select fewer images."
+  },
+  "fallback": {
+    "message": "{0} fallback images (retry full size)"
+  },
+  "requested": {
+    "message": "Requested {0} downloads"
+  },
+  "stopped": {
+    "message": "Stopped download processing"
+  },
+  "preset": {
+    "message": "Choose a naming preset"
+  },
+  "standard": {
+    "message": "Default"
+  },
+  "sourceName": {
+    "message": "Prefer original name"
+  },
+  "organized": {
+    "message": "Site and turn"
+  },
+  "assetName": {
+    "message": "Assets (size and hash)"
+  },
+  "simpleName": {
+    "message": "Turn and number"
+  },
+  "tplVar_original": {
+    "message": "Source name or label"
+  },
+  "tplVar_id": {
+    "message": "Explicit image ID if present"
+  },
+  "tplVar_created": {
+    "message": "Explicit image creation time if present"
+  },
+  "tplVar_width": {
+    "message": "Output width"
+  },
+  "tplVar_height": {
+    "message": "Output height"
+  },
+  "tplVar_format": {
+    "message": "Output extension"
+  },
+  "tplVar_hash": {
+    "message": "First 8 SHA-256 digits"
   }
 }
